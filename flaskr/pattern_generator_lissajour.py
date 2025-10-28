@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 
 # -*- coding: utf-8 -*-
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import os
-import argparse
 import base64
 import hashlib
 import numpy as np
-from datetime import datetime
 from typing import Optional, Tuple
-
+import math
+from pathlib import Path
+import io
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 import qrcode
 import qrcode.constants
-
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives import serialization
+import matplotlib.pyplot as plt
 logo_path = "\\\\Serverspring02\\PythonDB\\utilities\\gen_etichette\\Static_in\\logo Bernardi B.png"
 ce_path = "\\\\Serverspring02\\PythonDB\\utilities\\gen_etichette\\Static_in\\CE_certificazione.png"
 moca_path = "\\\\Serverspring02\\PythonDB\\utilities\\gen_etichette\\Static_in\\Moca_food_safe_certificazione.png"
@@ -22,6 +22,14 @@ logo_full_path = "\\\\Serverspring02\\PythonDB\\utilities\\gen_etichette\\Static
 raee_path = "\\\\Serverspring02\\PythonDB\\utilities\\gen_etichette\\Static_in\\Raee_certificazione.png"
 
 # -------------------------- util di misura --------------------------
+
+DPI_DEFAULT = 250
+MM2IN = 1/25.4
+W_MM_BAND, H_MM_BAND = 40, 20
+W_PX_BAND = round(W_MM_BAND*MM2IN*DPI_DEFAULT)
+H_PX_BAND = round(H_MM_BAND*MM2IN*DPI_DEFAULT)
+SIZE_MM_SQ = 20
+PX_SQ = round(SIZE_MM_SQ*MM2IN*DPI_DEFAULT)
 
 
 def mm_to_px(mm: float, dpi: int) -> int:
@@ -110,13 +118,18 @@ def make_qr(data: str, size_px: int) -> Image.Image:
 # -------------------------- pattern --------------------------
 
 
-def _hash_to_params(hash_hex: str, n: int) -> np.ndarray:
-    b = bytes.fromhex(hash_hex)
-    vals = np.frombuffer(b, dtype=np.uint8).astype(np.float64)
-    if len(vals) < n:
-        reps = (n + len(vals) - 1) // len(vals)
-        vals = np.tile(vals, reps)
-    return (vals[:n] / 255.0)
+def hash_to_params(s):
+    h = hashlib.sha256(s.encode('utf-8')).hexdigest()
+    chunks = [int(h[i:i+8], 16) for i in range(0, len(h), 8)]
+    R = 100 + (chunks[0] % 200)
+    r = 10 + (chunks[1] % 90)
+    d = 5 + (chunks[2] % 95)
+    layers = 3 + (chunks[3] % 5)
+    scale = 1.0 + ((chunks[4] % 50) / 100.0)
+    twists = 1 + (chunks[5] % 7)
+    density = 4000 + (chunks[6] % 4000)
+    stroke = 0.3 + ((chunks[7] % 70)/100.0)
+    return dict(R=R, r=r, d=d, layers=layers, scale=scale, twists=twists, density=density, stroke=stroke)
 
 
 def pattern_grid(hash_hex: str, grid: int, scale: int) -> Image.Image:
@@ -134,36 +147,114 @@ def pattern_grid(hash_hex: str, grid: int, scale: int) -> Image.Image:
     return img_small.resize((grid * scale, grid * scale), resample=Image.NEAREST)
 
 
-def pattern_guilloche(hash_hex: str, size_px: int = 1000, strokes: int = 1) -> Image.Image:
-    from PIL import ImageDraw
-    img = Image.new("L", (size_px, size_px), 255)
-    draw = ImageDraw.Draw(img)
-    params = _hash_to_params(hash_hex, 32)
-    m = int(size_px * 0.06)
-    cx, cy = size_px // 2, size_px // 2
-    R = (size_px - 2 * m) // 2
+def gcd(a, b):
+    while b:
+        a, b = b, a % b
+    return a
 
-    for i in range(strokes):
-        a = 0.6 + 0.35 * params[i]
-        b = 0.6 + 0.35 * params[i + 1]
 
-        k1 = 3 + int(params[i + 2] * 9)
-        k2 = 4 + int(params[i + 3] * 9)
-        k3 = 5 + int(params[i + 4] * 9)
-        k4 = 6 + int(params[i + 5] * 9)
-        p1 = params[i + 6] * 2 * np.pi
-        p2 = params[i + 7] * 2 * np.pi
-        p3 = params[i + 8] * 2 * np.pi
-        p4 = params[i + 9] * 2 * np.pi
+def hash_to_lissajous_params(seed: str):
+    h = hashlib.sha256(seed.encode("utf-8")).hexdigest()
+    chunks = [int(h[i:i+4], 16) for i in range(0, len(h), 4)]
+    print(chunks)
+    a = 2 + int(chunks[0] % 3)         # 2..9
+    b = 3 + int(chunks[1] % 5)         # 3..9
+    if gcd(a, b) != 1:                 # forzo coprimi per chiusura pulita
+        b = (b % 9) + 1
+        if b < 2:
+            b = 2
+        if gcd(a, b) != 1:
+            for k in range(2, 10):
+                if gcd(a, k) == 1:
+                    b = k
+                    break
+    delta = (chunks[2] % 360)*math.pi/(int(chunks[1]-chunks[0]))
+    rails = 1 + (chunks[3] % 2)     # 2..3 tracce
+    lw = 1        # 2..3 px
+    # lw = 1 + (chunks[4] % 2)        # 2..3 px
+    margin_px = 1 + (chunks[5] % 6)  # 8..13 px
+    scale_frac = 0.85 - (chunks[6] % 10)/100.0  # 0.75..0.85
+    return dict(a=a, b=b, delta=delta, rails=rails, lw=lw, margin=margin_px, scale_frac=scale_frac)
 
-        T = np.linspace(0, 2 * np.pi, 2400, endpoint=True)
-        x = cx + (R * (a * np.sin(k1 * T + p1) +
-                  b * np.cos(k2 * T + p2)) * 0.5)
-        y = cy + (R * (b * np.sin(k3 * T + p3) +
-                  a * np.cos(k4 * T + p4)) * 0.5)
-        pts = list(zip(x.astype(int), y.astype(int)))
-        draw.line(pts, fill=0, width=3)
-    return img
+
+def lissajous_points(a, b, delta, npts=4000):
+    pts = []
+    for i in range(npts+1):
+        t = 2*math.pi*i/npts
+        pts.append((math.sin(a*t+delta), math.sin(b*t)))
+    return pts
+
+
+def render_band_lissajous(seed: str,
+                          dim_mm,
+                          dpi: int = DPI_DEFAULT,
+                          font_path="Arial"):
+    width_mm = dim_mm[1]
+    height_mm = dim_mm[0]
+    p = hash_to_lissajous_params(seed)
+    # dimensioni figura
+    width_in = float(width_mm) / float(25.4)
+    height_in = float(height_mm) / float(25.4)
+    W = int(round(width_in * dpi))
+    H = int(round(height_in * dpi))
+
+    # band geometry
+    mx = 1
+    my = 1
+    uw = W - 2*mx
+    uh = H - 2*my
+
+    band_h = int(uh*0.8)+20
+    print(band_h)
+    # posizione delle bande centrali
+    top = my + (uh - band_h)//2
+    cy = top + band_h//2
+
+    # lissajous (npts alto ma non eccessivo per termica)
+    npts = 25000
+    t = np.linspace(0, 2*np.pi, npts+1)
+    xx = np.sin(p["a"]*t + p["delta"])
+    yy = np.sin(p["b"]*t)
+    sx = p["scale_frac"]*(uw/2.0)
+    sy = p["scale_frac"]*(band_h/2.0)
+
+    # tracce parallele
+    paths = []
+    for r in range(p["rails"]):
+        dx = (r - (p["rails"]-1)/1.0) * (p["lw"]*1.2)
+        x = mx + uw/2.0 + sx*xx + dx
+        y = cy + sy*yy
+        y = np.clip(y, top+2, top+band_h-2)
+        paths.append((x, y))
+
+    # disegno con Matplotlib (nero su bianco, niente assi)
+    fig = plt.figure(figsize=(width_in, height_in), dpi=dpi)
+
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, W)
+    ax.set_ylim(H, 0)  # sistema in pixel
+    ax.axis('off')
+
+    # rettangolo della banda
+    ax.plot([mx, mx+uw, mx+uw, mx, mx],
+            [top, top, top+band_h, top+band_h, top],
+            linewidth=1)
+
+    # lissajous rails
+    for (x, y) in paths:
+        ax.plot(x, y, linewidth=p["lw"], color="black")
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', bbox_inches='tight')
+    buf.seek(0)
+    image = Image.open(buf)
+    image = image.rotate(90)
+    draw = ImageDraw.Draw(image)
+    draw.text((52, 210), "Lissajous code", fill=(0, 0, 0),
+              font=load_font(font_path, size=max(20, int(20 * 0.065))))
+    image.show()
+    image = image.convert("RGBA")
+    return image
+
 
 # -------------------------- layout --------------------------
 
@@ -194,6 +285,7 @@ def compose_label(
     sig8 = hashlib.sha256(sig).hexdigest()[:8]             # short stamp
 
     seed_hex = hashlib.sha256(sig).hexdigest()             # seed pattern
+    print(seed_hex)
 
     # canvas
     w_px = mm_to_px(size_mm[0], dpi)
@@ -210,19 +302,15 @@ def compose_label(
     content_x1 = w_px - m - (pattern_w if pattern_side == "right" else 0)
 
     # dimensioni pattern x e y
+    pat_size = (19, 19)
+    # pat_size = (pattern_w-8,  int(h_px/2)+30)
     if mode == 'Con_pattern':
-        pat_size = (pattern_w-8,  int(h_px/2)+30)
         g = pattern_grid(seed_hex, grid=32, scale=max(6, pat_size[0] // 32))
         g = g.resize(pat_size, Image.NEAREST)
-        gu = pattern_guilloche(seed_hex, size_px=max(pat_size))
-        gu = gu.resize(pat_size, Image.LANCZOS)
+        gu = render_band_lissajous(seed_hex, pat_size)
         pat = Image.blend(gu, g, alpha=0.52)
     else:
-        pat_size = (pattern_w-8, int(h_px/2)+45)
-        gu = pattern_guilloche(seed_hex, size_px=max(pat_size))
-        gu = gu.resize(pat_size, Image.LANCZOS)
-        pat = gu
-
+        pat = render_band_lissajous(seed_hex, pat_size)
     payload = f"www.bernardi.it\\SN={serial}SIG={b64u(sig)}"
     qr_side = mm_to_px(90, dpi)  # ~24mm
     qr_img = make_qr(payload, qr_side)
@@ -232,7 +320,7 @@ def compose_label(
         img.paste(pat, (w_px - m - pattern_w, m))
         img.paste(qr_img, (w_px - m - pattern_w+50, m))
     else:
-        img.paste(pat, (m, m))
+        img.paste(pat, (5, 45))
         img.paste(qr_img, (0, m+int(h_px/2)+31))
 
     # QR payload  (autosufficiente)
@@ -280,9 +368,9 @@ def compose_label(
     row("Frequency - Weight",
         f"{freq}Hz - {weight_kg}Kg")
 
-    base_width = 45
-    x_pos = content_x1-45
-    y_pos = int(y)+10
+    base_width = 58
+    x_pos = content_x1-57
+    y_pos = int(y)+5
 
     ce_image = Image.open(ce_path).convert('L')
     ce_image = ImageOps.invert(ce_image).point(black_func)
@@ -382,23 +470,24 @@ def main(serial, model, year, voltage, current, power_w, phases, freq, weight_kg
 
 
 if __name__ == "__main__":
-    matricola = 243910
-    main(
-        matricola,
-        "BT2440059",
-        2024,
-        400,
-        7,
-        1500,
-        "F3+N",
-        "50/60",
-        140,
-        "Bernardi Srl",
-        "www.bernardi.it - Italy",
-        "ed25519_private.pem",
-        f"\\\\Serverspring02\\PythonDB\\utilities\\output\\pattern_{matricola}.png",
-        "No_pattern"
-    )
+    list_matr = [243456]  # , 243457, 243458, 243459
+    for x in list_matr:
+        main(
+            x,
+            "BT2440059",
+            2024,
+            400,
+            7,
+            1500,
+            "F3+N",
+            "50/60",
+            140,
+            "Bernardi Srl",
+            "www.bernardi.it - Italy",
+            "\\\\Serverspring02\\PythonDB\\utilities\\gen_etichette\\Static_in\\ed25519_private.pem",
+            f"\\\\Serverspring02\\PythonDB\\utilities\\output\\pattern_{x}.png",
+            "No_pattern"
+        )
 
 # Esempio d’uso (coerente con la tua foto)
 
