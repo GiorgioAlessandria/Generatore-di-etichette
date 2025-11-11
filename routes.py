@@ -119,6 +119,9 @@ def register_routes(app, db):
                     mimetype="bplication/pdf"
                 ))
                 resp.headers["Cache-Control"] = "no-store"
+                filepath = os.path.join(
+                    app.config['UPLOAD_FOLDER'], str(filename))
+                os.remove(filepath)
             except:
                 return render_template("caricamento_automatico.j2")
             return resp
