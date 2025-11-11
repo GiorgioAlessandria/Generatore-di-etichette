@@ -13,13 +13,13 @@ try:
 except:
     pass
 #### USER IMPORT ####
-from flaskr.pattern_generator_lissajour import label_generator
-from flaskr.pdf_reader import reader
+from pattern_generator_lissajour import label_generator
+from pdf_reader import reader
 
 
 def register_routes(app, db):
     def valori_default_etichette_modifica() -> pd.DataFrame:
-        from flaskr.models import parametri
+        from models import parametri
         dict_params = dict()
         for x in parametri.query.all():
             x = str(x).split(",")
@@ -29,7 +29,7 @@ def register_routes(app, db):
         return parametri
 
     def valori_default_etichette() -> pd.DataFrame:
-        from flaskr.models import parametri
+        from models import parametri
         dict_params = dict()
         for x in parametri.query.all():
             x = str(x).split(",")
@@ -39,7 +39,7 @@ def register_routes(app, db):
         return parametri
 
     def valori_articoli_odp(dict_in) -> pd.DataFrame:
-        from flaskr.models import articoli
+        from models import articoli
         df_in = pd.DataFrame(dict_in, columns=["Matricola", "Articolo"])
         articoli_in = df_in['Articolo'].drop_duplicates().to_list()
         list_articoli = list()
@@ -120,7 +120,7 @@ def register_routes(app, db):
                 ))
                 resp.headers["Cache-Control"] = "no-store"
             except:
-                return "Errore nel caricamento del file"
+                return render_template("caricamento_automatico.j2")
             return resp
 
         return "Errore nel caricamento del file"
@@ -181,7 +181,7 @@ def register_routes(app, db):
 
     @app.route("/parametrization", methods=["GET", "POST"])
     def parametri():
-        from flaskr.models import parametri as ParametriModel  # se necessario qui
+        from models import parametri as ParametriModel  # se necessario qui
         messaggio = None
         errore = None
 
