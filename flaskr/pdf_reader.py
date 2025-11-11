@@ -1,8 +1,8 @@
 import pymupdf  # imports the pymupdf library
 
 
-def pdf_reader(path_in: str) -> list[dict]:
-    path_in = "\\\\Serverspring02\\PythonDB\\utilities\\pdf_reader\\in_reader\\ODP.pdf"
+def reader(path_in: str) -> list[dict]:
+    # path_in = "\\\\Serverspring02\\PythonDB\\utilities\\pdf_reader\\in_reader\\ODP.pdf"
     doc = pymupdf.open(path_in)  # open a document
     list_val = list()
     for page in doc:  # iterate the document pages
@@ -18,4 +18,5 @@ def pdf_reader(path_in: str) -> list[dict]:
             elif ((len(lista_parole_pagina[parola]) == 9) or (len(lista_parole_pagina[parola]) == 10)) and (lista_parole_pagina[parola-1] == "Articolo"):
                 dati["Articolo"] = lista_parole_pagina[parola]
         list_dati.append(dati)
+        dati = {"Matricola": "", "Articolo": ""}
     return list_dati

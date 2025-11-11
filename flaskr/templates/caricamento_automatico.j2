@@ -1,0 +1,24 @@
+<html>
+
+<head>
+    <title> Creazione etichette</title>
+</head>
+
+<body>
+    <h1>Creazione dell'etichetta della macchina impastatrice</h1><br>
+    <h2>Per creare un'etichetta per la macchina impastatrice c'è bisogno di <br>selezionare l'ordine di produzione a cui
+        si riferisce.<br>
+    </h2>
+    <form method="POST" action="/upload" enctype="multipart/form-data">
+        <input type="file" name="ODP" id="ODP" accept=".pdf">
+        <input type="submit">
+    </form>
+    <h2>
+        In caso non sia presente un ODP premere qui sotto per la creazione guidata
+    </h2>
+    <a href="/manual-upload"><button>Caricamento manuale</button></a><br><br><br>
+    <a href="/parametrization"><button>Modifica delle impostazioni</button></a>
+    </form>
+</body>
+
+</html>

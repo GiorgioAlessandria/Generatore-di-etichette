@@ -1,0 +1,25 @@
+<html>
+
+<head>
+    <title>Modifica dei parametri</title>
+</head>
+
+<body>
+    <h1>Modifica dei parametri della stampante</h1><br>
+    {% if messaggio %}
+    <p>{{ messaggio }}</p>
+    {% elif errore %}
+    <p>{{ errore }}</p>
+    {% endif %}
+    <form method="POST">
+        <label for="dimensioni_etichette">Dimensioni etichetta (n x m)</label><br>
+        <input type="text" name="dimensioni_etichette" id="Dimensioni_etichette" value="{{ dimensioni_etichette }}"
+            placeholder="50x80"><br>
+        <label for="dpi">DPI stampante</label><br>
+        <input type="text" name="dpi" id="dpi" value="{{ dpi }}" placeholder="300"><br><br>
+        <input type="submit">
+    </form><br><br>
+    <a href="/"><button>Ritorna alla schermata principale</button></a>
+</body>
+
+</html>
