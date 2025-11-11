@@ -1,8 +1,7 @@
 import tomllib
 from flask_sqlalchemy import SQLAlchemy
-from flask import Flask, request, render_template
+from flask import Flask
 from flask_migrate import Migrate
-import pandas as pd
 try:
     from icecream import ic
 except:
