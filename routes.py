@@ -1,5 +1,5 @@
 # LIBRERIE ESTERNE
-from flask import render_template, request, send_file, make_response, Blueprint, redirect, url_for, flash
+from flask import render_template, request, send_file, make_response, redirect, url_for, flash
 from werkzeug.utils import secure_filename
 import os
 import datetime

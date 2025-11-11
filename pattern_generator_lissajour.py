@@ -299,7 +299,7 @@ def compose_label(
         pat = Image.blend(gu, g, alpha=0.52)
     else:
         pat = render_band_lissajous(seed_hex, pat_size, int(dpi))
-    payload = f"www.bernardi.it\\SN={serial}SIG={b64u(sig)}"
+    payload = f"www.bernardi.it\\{serial}"
     qr_side = mm_to_px(90, int(dpi))  # ~24mm
     qr_img = make_qr(payload, qr_side, logo_path)
     qr_img = qr_img.resize((255, 255), Image.LANCZOS)
