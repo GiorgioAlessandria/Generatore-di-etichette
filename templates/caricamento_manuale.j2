@@ -1,34 +1,71 @@
-<html lang="it">
+<!DOCTYPE html>
+<html data-bs-theme="light" lang="it">
 
 <head>
-    <title> Creazione manuale etichette</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
+    <title>Gen_etichette</title>
+    <link rel="stylesheet"
+        href="\\Serverspring02\PythonDB\Generatore di etichette\templates\assets\bootstrap\css\bootstrap.min.css">
 </head>
 
-<body>
-    <h1>Creazione dell'etichetta della macchina impastatrice</h1><br>
-    <h2>MODALITÀ MANUALE.<br> Non inserire le unità di misura</h2>
-    <form method="POST">
-        <label for="matricola">Matricola</label><br>
-        <input type="text" name="matricola" id="matricola" required><br>
-        <label for="modello">Modello</label><br>
-        <input type="text" name="modello" id="modello" required><br>
-        <label for="anno">Anno</label><br>
-        <input type="text" name="anno" id="anno" required><br>
-        <label for="voltaggio">Voltaggio</label><br>
-        <input type="text" name="voltaggio" id="voltaggio" required><br>
-        <label for="corrente">Corrente</label><br>
-        <input type="text" name="corrente" id="corrente" required><br>
-        <label for="potenza">Potenza</label><br>
-        <input type="text" name="potenza" id="potenza" required><br>
-        <label for="fasi">Fasi</label><br>
-        <input type="text" name="fasi" id="fasi" required><br>
-        <label for="frequenza">Frequenza</label><br>
-        <input type="text" name="frequenza" id="frequenza" required><br>
-        <label for="peso">Peso</label><br>
-        <input type="text" name="peso" id="peso" required><br><br>
-        <input type="submit">
-    </form>
-    <a href="/"><button>Ritorna alla schermata principale</button></a>
+<body style="width: auto;height: auto;">
+    <main class="ps-2 pe-2 pt-2" style="width: auto;height: auto;">
+        <header style="width: auto;height: auto;">
+            <h1 class="ms-2 ps-2 me-2 mt-2 mb-2">Creatore manuale</h1>
+        </header>
+        <div class="container ms-2 ps-4" style="width: auto;height: auto;">
+            <div class="row" style="width: auto;height: auto;">
+                <div class="col-md-12 ps-3" style="height: auto;width: auto;">
+                    <p class="ms-0 ps-0 me-3 mt-4 mb-0" style="font-size: 25px;">Creazione manuale: compila i campi e
+                        crea l'etichetta</p>
+                    <form class="text-start d-flex flex-column justify-content-start ms-5 me-4 mt-0 mb-2 visible"
+                        action="/upload" method="post" enctype="multipart/form-data" style="height: auto;width: auto;">
+                        <label class="form-label d-flex" for="matricola"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Matricola
+                            macchina</label><input class="form-control d-flex" type="text" name="matricola" required=""
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="modello"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Modello macchina</label><input
+                            class="form-control" type="text" name="modello" required=""
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="anno"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Anno di
+                            costruzione</label><input class="form-control" type="text" required="" name="anno"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="voltaggio"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Voltaggio (V)</label><input
+                            class="form-control" type="text" required="" name="voltaggio"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="corrente"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Corrente (A)</label><input
+                            class="form-control" type="text" required="" name="corrente"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="potenza"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Potenza (W)</label><input
+                            class="form-control" type="text" required="" name="potenza"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="fasi"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Fasi</label><input
+                            class="form-control" type="text" required="" name="fasi"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="frequenza"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Frequenza (Hz)</label><input
+                            class="form-control" type="text" required="" name="frequenza"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            class="form-label" for="peso"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Peso (kg)</label><input
+                            class="form-control" type="text" required="" name="peso"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><input
+                            class="btn btn-lg btn-primary ms-0 me-0 mt-2 mb-2" type="submit">
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main><a class="btn btn-primary btn-lg ms-4 mt-2" role="button" href="/">Torna
+        indietro</a>
+    <script
+        src="\\Serverspring02\PythonDB\Generatore di etichette\templates\assets\bootstrap\css\bootstrap.min.css"></script>
 </body>
 
 </html>

@@ -237,7 +237,7 @@ def render_band_lissajous(seed: str,
     image = Image.open(buf)
     image = image.rotate(90)
     draw = ImageDraw.Draw(image)
-    draw.text((85, 265), "Lissajous code", fill=(0, 0, 0),
+    draw.text((57, 219), "Lissajous code", fill=(0, 0, 0),
               font=load_font(font_path, size=max(20, int(20 * 0.065))))
     image = image.convert("RGBA")
     return image
@@ -302,14 +302,9 @@ def compose_label(
     payload = f"www.bernardi.it\\{serial}"
     qr_side = mm_to_px(90, int(dpi))  # ~24mm
     qr_img = make_qr(payload, qr_side, logo_path)
-    qr_img = qr_img.resize((255, 255), Image.LANCZOS)
-
-    if pattern_side == "right":
-        img.paste(pat, (w_px - m - pattern_w, m))
-        img.paste(qr_img, (w_px - m - pattern_w+50, m))
-    else:
-        img.paste(pat, (pat_size[0]-40, pat_size[1]+15))
-        img.paste(qr_img, (0, m+int(h_px/2)+31))
+    qr_img = qr_img.resize((240, 240), Image.LANCZOS)
+    img.paste(pat, (pat_size[0]-40, pat_size[1]))
+    img.paste(qr_img, (-15, m+int(h_px/2)+10))
 
     # QR payload  (autosufficiente)
 
@@ -341,8 +336,8 @@ def compose_label(
         y += cell_h
     d.rectangle([x, y, content_x1, y + cell_h], outline=0, width=1)
 
-    d.text((x + 6, y + 4), "MATRICOLA serial", font=font_small, fill=0)
-    d.text((x + 565, y + font_small.size-20),
+    d.text((x + 5, y + 9), "MATRICOLA serial", font=font_small, fill=0)
+    d.text((x + 470, y + font_small.size-20),
            serial, font=font_big, fill=10)
     y += cell_h
 
@@ -355,7 +350,7 @@ def compose_label(
     row("Frequency - Weight",
         f"{freq}Hz - {weight_kg}Kg")
 
-    base_width = 58
+    base_width = 53
     x_pos = content_x1-57
     y_pos = int(y)+5
 
@@ -381,8 +376,8 @@ def compose_label(
         (base_width, raee_height), Image.BILINEAR)
     img.paste(raee_image_resized, (x_pos, y_pos))
 
-    y_pos_logo = int(y)+25
-    x_pos_logo = int(content_x1)-580
+    y_pos_logo = int(y)+9
+    x_pos_logo = int(content_x1)-535
     logo_width = 450
     logo_int_image = Image.open(logo_full_path).convert('RGBA')
     logo_int_height = int(logo_int_image.height *

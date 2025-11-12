@@ -193,7 +193,6 @@ def register_routes(app, db):
                 "dimensioni_etichette") or "").strip()
             dpi = (request.form.get("dpi") or "").strip()
             aggiornato = False
-
             try:
                 # size_label
                 if dimensioni:
@@ -208,7 +207,6 @@ def register_routes(app, db):
                             Valore=dimensioni
                         ))
                     aggiornato = True
-
                 # DPI_DEFAULT
                 if dpi:
                     parametro_dpi = ParametriModel.query.filter_by(
@@ -261,7 +259,7 @@ def register_routes(app, db):
 
         # Se hai usato flash per i messaggi, puoi non passare messaggio/errore qui.
         return render_template(
-            "parametri.j2",
+            "parametrization.j2",
             dimensioni_etichette=dimensioni_correnti,
             dpi=dpi_corrente,
             messaggio=messaggio,
