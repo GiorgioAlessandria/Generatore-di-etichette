@@ -5,8 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=yes">
     <title>Gen_etichette</title>
-    <link rel="stylesheet"
-        href="\\Serverspring02\PythonDB\Generatore di etichette\templates\assets\bootstrap\css\bootstrap.min.css">
+    {# CSS di Bootstrap/esportati da BSS #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='bss/css/bootstrap.min.css') }}">
 </head>
 
 <body style="width: auto;height: auto;">
@@ -39,8 +39,7 @@
             </div>
         </div>
     </main>
-    <script
-        src="\\Serverspring02\PythonDB\Generatore di etichette\templates\assets\bootstrap\css\bootstrap.min.css"></script>
+    <script src="{{ url_for('static', filename='bss/js/bootstrap.bundle.min.js') }}"></script>
 </body>
 
 </html>
