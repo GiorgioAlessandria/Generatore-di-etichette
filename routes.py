@@ -17,6 +17,18 @@ from pattern_generator_lissajour import label_generator
 from pdf_reader import reader
 
 
+def elenco_articoli_db() -> list[str]:
+    from models import articoli
+
+    out = []
+
+    for x in articoli.query.all():
+        parti = str(x).split("_")
+        if parti and parti[0]:
+            out.append(parti[0].strip().upper())
+
+    return out
+
 def register_routes(app, db):
     def valori_default_etichette_modifica() -> pd.DataFrame:
         from models import parametri
@@ -67,7 +79,10 @@ def register_routes(app, db):
                 )
                 filepath = os.path.join(app.config['UPLOAD_FOLDER'], str(filename))
 
-                dict_odp_values = reader(filepath)
+                known_articles = elenco_articoli_db()
+                dict_odp_values = reader(filepath, known_articles = known_articles)
+
+                print("VALORI LETTI DAL PDF:", dict_odp_values)
 
                 if not dict_odp_values or not any(x.get("Articolo") for x in dict_odp_values):
                     flash("Nessun codice articolo trovato nel PDF.", "danger")
@@ -132,16 +147,22 @@ def register_routes(app, db):
                     )
                     list_label.append(label)
                 pdf_buf = BytesIO()
-                list_label[0].save(pdf_buf, format="PDF",
-                                   save_all=True, append_images=list_label[1:])
+                list_label[0].save(
+                        pdf_buf,
+                        format = "PDF",
+                        save_all = True,
+                        append_images = list_label[1:]
+                        )
                 pdf_buf.seek(0)
+
                 nome_pdf = f"etichette_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+
                 resp = make_response(send_file(
-                    pdf_buf,
-                    as_attachment=True,
-                    download_name=nome_pdf,
-                    mimetype = "application/pdf"
-                ))
+                        pdf_buf,
+                        as_attachment = True,
+                        download_name = nome_pdf,
+                        mimetype = "application/pdf"
+                        ))
                 resp.headers["Cache-Control"] = "no-store"
                 filepath = os.path.join(
                     app.config['UPLOAD_FOLDER'], str(filename))
@@ -196,12 +217,11 @@ def register_routes(app, db):
 
             filename = f"etichetta_{matricola}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
             resp = make_response(send_file(
-                buf,
-                mimetype = "application/pdf",
-                as_attachment=True,
-                download_name=filename,
-
-            ))
+                    buf,
+                    mimetype = "image/png",
+                    as_attachment = True,
+                    download_name = filename,
+                    ))
             resp.headers["Cache-Control"] = "no-store"
             return resp
         else:
@@ -279,8 +299,10 @@ def register_routes(app, db):
                 dimensioni_correnti = valori_correnti.get("size_label", "")
                 dpi_corrente = valori_correnti.get("DPI_DEFAULT", "")
         except Exception as e:
-            errore = (errore or "") + \
-                (f"  Errore lettura valori correnti: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            flash(f"Errore generazione etichette: {e}", "danger")
+            return render_template("caricamento_automatico.j2"), 500
 
         # Se hai usato flash per i messaggi, puoi non passare messaggio/errore qui.
         return render_template(

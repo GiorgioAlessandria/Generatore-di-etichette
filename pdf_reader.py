@@ -6,12 +6,67 @@ import pymupdf
 
 
 ARTICLE_RE = re.compile(
-        r"\b(?=[A-Z0-9]{9,11}\b)[A-Z]{2}\d+[A-Z]+\b",
+        r"(?<![A-Z0-9])"
+        r"(?=[A-Z0-9]{9,11}(?![A-Z0-9]))"
+        r"(?=[A-Z]{2}[A-Z0-9]*\d)"
+        r"[A-Z]{2}[A-Z0-9]{7,9}"
+        r"(?![A-Z0-9])",
         re.IGNORECASE
         )
 
 MATRICOLA_RE = re.compile(r"\b\d{6,8}\b")
 
+
+def _find_articolo(
+        text: str,
+        known_articles: Iterable[str] | None = None
+        ) -> str:
+    lines = _get_lines(text)
+    text_norm = re.sub(r"\s+", " ", text.upper())
+
+    # Priorità 0: cerca esattamente gli articoli presenti nel DB.
+    if known_articles:
+        articoli_ordinati = sorted(
+                {a.strip().upper() for a in known_articles if a},
+                key = len,
+                reverse = True
+                )
+
+        for articolo in articoli_ordinati:
+            pattern = rf"(?<![A-Z0-9]){re.escape(articolo)}(?![A-Z0-9])"
+            if re.search(pattern, text_norm):
+                return articolo
+
+    candidates: list[str] = []
+
+    # Priorità 1: riga che contiene "Articolo", es. "Articolo MY0323099S Rev."
+    for index, line in enumerate(lines):
+        upper_line = line.upper()
+
+        if "ARTICOLO" in upper_line:
+            candidates.extend(ARTICLE_RE.findall(upper_line))
+
+            if index + 1 < len(lines):
+                candidates.extend(ARTICLE_RE.findall(lines[index + 1].upper()))
+
+    # Priorità 2: footer con "Modello MY0323099S ..."
+    for index, line in enumerate(lines):
+        upper_line = line.upper()
+
+        if "MODELLO" in upper_line:
+            candidates.extend(ARTICLE_RE.findall(upper_line))
+
+            if index + 1 < len(lines):
+                candidates.extend(ARTICLE_RE.findall(lines[index + 1].upper()))
+
+    # Priorità 3: fallback su tutto il testo pagina.
+    candidates.extend(ARTICLE_RE.findall(text_norm))
+
+    for candidate in _unique_keep_order(candidates):
+        if _valid_article(candidate):
+            return candidate
+
+    return ""
 
 def _clean_line(
         value: str
@@ -54,46 +109,6 @@ def _valid_article(
 
     return True
 
-
-def _find_articolo(
-        text: str,
-        known_articles: Iterable[str] | None = None
-        ) -> str:
-    lines = _get_lines(text)
-    known_set = {x.strip().upper() for x in known_articles or [] if x}
-
-    candidates: list[str] = []
-
-    # Priorità 1: riga che contiene "Articolo", es. "Articolo MY0323099S Rev."
-    for index, line in enumerate(lines):
-        upper_line = line.upper()
-
-        if "ARTICOLO" in upper_line:
-            candidates.extend(ARTICLE_RE.findall(upper_line))
-
-            # Compatibilità vecchio formato: "Articolo" su una riga,
-            # codice articolo sulla riga successiva.
-            if index + 1 < len(lines):
-                candidates.extend(ARTICLE_RE.findall(lines[index + 1].upper()))
-
-    # Priorità 2: footer con "Modello MY0323099S ..."
-    for index, line in enumerate(lines):
-        upper_line = line.upper()
-
-        if "MODELLO" in upper_line:
-            candidates.extend(ARTICLE_RE.findall(upper_line))
-
-            if index + 1 < len(lines):
-                candidates.extend(ARTICLE_RE.findall(lines[index + 1].upper()))
-
-    # Priorità 3: fallback su tutto il testo pagina.
-    candidates.extend(ARTICLE_RE.findall(" ".join(lines).upper()))
-
-    for candidate in _unique_keep_order(candidates):
-        if _valid_article(candidate, known_set if known_set else None):
-            return candidate
-
-    return ""
 
 
 def _find_matricola(
