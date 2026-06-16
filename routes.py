@@ -8,10 +8,6 @@ import uuid
 from datetime import datetime
 import pandas as pd
 from io import BytesIO
-try:
-    from icecream import ic
-except:
-    pass
 #### USER IMPORT ####
 from pattern_generator_lissajour import label_generator
 from pdf_reader import reader
