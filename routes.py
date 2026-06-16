@@ -65,11 +65,35 @@ def register_routes(app, db):
                 file.save(os.path.join(
                     app.config['UPLOAD_FOLDER'], str(filename))
                 )
-                dict_odp_values = reader(os.path.join(
-                    app.config['UPLOAD_FOLDER'], str(filename)))
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], str(filename))
+
+                dict_odp_values = reader(filepath)
+
+                if not dict_odp_values or not any(x.get("Articolo") for x in dict_odp_values):
+                    flash("Nessun codice articolo trovato nel PDF.", "danger")
+                    os.remove(filepath)
+                    return render_template("caricamento_automatico.j2"), 400
+
+                if not any(x.get("Matricola") for x in dict_odp_values):
+                    flash("Nessuna matricola trovata nel PDF.", "danger")
+                    os.remove(filepath)
+                    return render_template("caricamento_automatico.j2"), 400
+
                 valori_default = valori_default_etichette()
                 df_articoli = valori_articoli_odp(dict_odp_values)
-                list_label = list()
+
+                if df_articoli.empty:
+                    codici_letti = ", ".join(
+                            sorted({x.get("Articolo", "") for x in dict_odp_values if x.get("Articolo")})
+                            )
+                    flash(
+                            f"Codice articolo letto dal PDF ma non trovato in anagrafica: {codici_letti}",
+                            "danger"
+                            )
+                    os.remove(filepath)
+                    return render_template("caricamento_automatico.j2"), 400
+
+                list_label = []
                 for _, articolo in df_articoli.iterrows():
                     matricola = str(articolo['Matricola'])
                     modello = str(articolo['Articolo'])
@@ -116,7 +140,7 @@ def register_routes(app, db):
                     pdf_buf,
                     as_attachment=True,
                     download_name=nome_pdf,
-                    mimetype="bplication/pdf"
+                    mimetype = "application/pdf"
                 ))
                 resp.headers["Cache-Control"] = "no-store"
                 filepath = os.path.join(
@@ -173,9 +197,10 @@ def register_routes(app, db):
             filename = f"etichetta_{matricola}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
             resp = make_response(send_file(
                 buf,
-                mimetype="image/png",
+                mimetype = "application/pdf",
                 as_attachment=True,
-                download_name=filename
+                download_name=filename,
+
             ))
             resp.headers["Cache-Control"] = "no-store"
             return resp
