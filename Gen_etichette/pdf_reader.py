@@ -1,0 +1,204 @@
+import io
+import re
+from typing import Iterable
+
+import pymupdf
+
+
+ARTICLE_RE = re.compile(
+        r"(?<![A-Z0-9])"
+        r"(?=[A-Z0-9]{9,11}(?![A-Z0-9]))"
+        r"(?=[A-Z]{2}[A-Z0-9]*\d)"
+        r"[A-Z]{2}[A-Z0-9]{7,9}"
+        r"(?![A-Z0-9])",
+        re.IGNORECASE
+        )
+
+MATRICOLA_RE = re.compile(r"\b\d{6,8}\b")
+
+
+def _find_articolo(
+        text: str,
+        known_articles: Iterable[str] | None = None
+        ) -> str:
+    lines = _get_lines(text)
+    text_norm = re.sub(r"\s+", " ", text.upper())
+
+    # Priorità 0: cerca esattamente gli articoli presenti nel DB.
+    if known_articles:
+        articoli_ordinati = sorted(
+                {a.strip().upper() for a in known_articles if a},
+                key = len,
+                reverse = True
+                )
+
+        for articolo in articoli_ordinati:
+            pattern = rf"(?<![A-Z0-9]){re.escape(articolo)}(?![A-Z0-9])"
+            if re.search(pattern, text_norm):
+                return articolo
+
+    candidates: list[str] = []
+
+    # Priorità 1: riga che contiene "Articolo", es. "Articolo MY0323099S Rev."
+    for index, line in enumerate(lines):
+        upper_line = line.upper()
+
+        if "ARTICOLO" in upper_line:
+            candidates.extend(ARTICLE_RE.findall(upper_line))
+
+            if index + 1 < len(lines):
+                candidates.extend(ARTICLE_RE.findall(lines[index + 1].upper()))
+
+    # Priorità 2: footer con "Modello MY0323099S ..."
+    for index, line in enumerate(lines):
+        upper_line = line.upper()
+
+        if "MODELLO" in upper_line:
+            candidates.extend(ARTICLE_RE.findall(upper_line))
+
+            if index + 1 < len(lines):
+                candidates.extend(ARTICLE_RE.findall(lines[index + 1].upper()))
+
+    # Priorità 3: fallback su tutto il testo pagina.
+    candidates.extend(ARTICLE_RE.findall(text_norm))
+
+    for candidate in _unique_keep_order(candidates):
+        if _valid_article(candidate):
+            return candidate
+
+    return ""
+
+def _clean_line(
+        value: str
+        ) -> str:
+    return re.sub(r"\s+", " ", value or "").strip()
+
+
+def _get_lines(
+        text: str
+        ) -> list[str]:
+    return [_clean_line(line) for line in text.splitlines() if _clean_line(line)]
+
+
+def _unique_keep_order(
+        values: Iterable[str]
+        ) -> list[str]:
+    seen = set()
+    out = []
+
+    for value in values:
+        value = value.strip().upper()
+        if value and value not in seen:
+            seen.add(value)
+            out.append(value)
+
+    return out
+
+
+def _valid_article(
+        candidate: str,
+        known_articles: set[str] | None = None
+        ) -> bool:
+    candidate = candidate.strip().upper()
+
+    if not ARTICLE_RE.fullmatch(candidate):
+        return False
+
+    if known_articles and candidate not in known_articles:
+        return False
+
+    return True
+
+
+
+def _find_matricola(
+        text: str
+        ) -> str:
+    lines = _get_lines(text)
+
+    for index, line in enumerate(lines):
+        upper_line = line.upper()
+
+        if "MATRICOLA" not in upper_line:
+            continue
+
+        # Caso nuovo/compatto: "Matricola 264954 Numero Bluetooth 20260361"
+        after_label = re.split(
+                r"matricola",
+                line,
+                flags = re.IGNORECASE,
+                maxsplit = 1
+                )[-1]
+
+        numbers = MATRICOLA_RE.findall(after_label)
+        if numbers:
+            return numbers[0]
+
+        # Caso vecchio: "Matricola" su una riga, valore sulla successiva.
+        for next_line in lines[index + 1:index + 4]:
+            if "NUMERO BLUETOOTH" in next_line.upper():
+                continue
+
+            numbers = MATRICOLA_RE.findall(next_line)
+            if numbers:
+                return numbers[0]
+
+    return ""
+
+
+def _ocr_page(
+        page,
+        dpi: int = 300
+        ) -> str:
+    """
+    Fallback OCR opzionale.
+    Serve solo se il PDF è scannerizzato o PyMuPDF non riesce a estrarre testo.
+    Richiede:
+        pip install pytesseract pillow
+    e Tesseract installato su Windows.
+    """
+    try:
+        import pytesseract
+        from PIL import Image
+    except ImportError:
+        return ""
+
+    pix = page.get_pixmap(dpi = dpi, alpha = False)
+    image = Image.open(io.BytesIO(pix.tobytes("png")))
+
+    return pytesseract.image_to_string(
+            image,
+            lang = "ita+eng",
+            config = "--psm 6"
+            )
+
+
+def reader(
+        path_in: str,
+        known_articles: Iterable[str] | None = None,
+        use_ocr_fallback: bool = True
+        ) -> list[dict]:
+    list_dati = []
+
+    with pymupdf.open(path_in) as doc:
+        for page in doc:
+            text = page.get_text("text") or ""
+
+            articolo = _find_articolo(text, known_articles)
+            matricola = _find_matricola(text)
+
+            # Fallback OCR solo se manca qualcosa.
+            # Nei due PDF che hai allegato non serve, perché il testo è già estraibile.
+            if use_ocr_fallback and (not articolo or not matricola):
+                ocr_text = _ocr_page(page)
+
+                if ocr_text:
+                    articolo = articolo or _find_articolo(ocr_text, known_articles)
+                    matricola = matricola or _find_matricola(ocr_text)
+
+            list_dati.append({
+                "Matricola": matricola,
+                "Articolo":  articolo
+                })
+
+    return list_dati

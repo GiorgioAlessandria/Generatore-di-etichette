@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html data-bs-theme="light" lang="it">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=yes">
+    <title>Gen_etichette</title>
+    {# CSS di Bootstrap/esportati da BSS #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='bss/css/bootstrap.min.css') }}">
+</head>
+
+<body style="width: auto;height: auto;">
+    <main class="ps-2 pe-2 pt-2" style="width: auto;height: auto;">
+        <header>
+            <h1 class="m-2">Creatore di etichette per le impastatrici</h1>
+        </header>
+        <div class="container ms-2" style="width: auto;height: auto;">
+            <div class="row" style="width: auto;height: auto;">
+                <div class="col-md-12 ps-3">
+                    <p class="ms-3 me-3 mt-5 mb-0" style="font-size: 25px;">Creazione automatica: seleziona il pdf e
+                        genera il file</p>
+                    <form
+                        class="text-center d-flex flex-row justify-content-start align-items-start ms-5 me-4 mt-0 mb-2 visible"
+                        action="/upload" method="post" enctype="multipart/form-data"><input
+                            class="focus-ring form-control form-control-lg m-1" type="file" name="ODP" required=""
+                            style="width: auto;height: auto;" value="prova"><input
+                            class="btn btn-lg btn-primary ms-1 me-2 mt-2 mb-2" type="submit"
+                            style="width: auto;height: auto;"></form>
+                </div>
+                <div class="col-md-12 ps-3">
+                    <p class="ms-3 me-3 mt-4 mb-0" style="font-size: 25px;">Creazione manuale: premi il tasto qui sotto
+                        e segui la procedura</p><a class="btn btn-primary btn-lg ms-5 mt-2" role="button"
+                        href="/manual-upload">Caricamento manuale</a>
+                </div>
+                <div class="col-md-12 ms-0 ps-3">
+                    <p class="ms-3 me-3 mt-4 mb-0" style="font-size: 25px;">Modifica i parametri delle etichette</p><a
+                        class="btn btn-primary btn-lg ms-5 mt-2" role="button" href="/parametrization">Parametri</a>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script src="{{ url_for('static', filename='bss/js/bootstrap.bundle.min.js') }}"></script>
+</body>
+
+</html>
