@@ -15,7 +15,13 @@ except:
 #### USER IMPORT ####
 from pattern_generator_lissajour import label_generator
 from pdf_reader import reader
+from pattern_generator_probake import label_generator_usa
 
+
+GENERATORI_ETICHETTE = {
+    "standard": label_generator,
+    "usa":      label_generator_usa,
+    }
 
 def elenco_articoli_db() -> list[str]:
     from models import articoli
