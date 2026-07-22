@@ -2,6 +2,7 @@
 from PIL import Image
 # -*- coding: utf-8 -*-
 import matplotlib
+import pymupdf
 import qrcode.constants
 import qrcode
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -17,7 +18,6 @@ from pattern_generator_lissajour import (
     mm_to_px,
     load_font,
     make_qr,
-    sign_serial,
     )
 
 
@@ -76,7 +76,8 @@ def compose_label(
         ce_path: str,
         moca_path: str,
         logo_full_path: str,
-        raee_path: str
+        raee_path: str,
+        probake_path: str,
         ) -> Image.Image:
 
     w_px = mm_to_px(size_mm[0], dpi)
@@ -182,7 +183,16 @@ def compose_label(
     img.paste(moca_image_resized, (content_x1 - moca_width, y_pos))
     y_pos = y_pos + moca_height + certification_gap
 
-    raee_source = Image.open(raee_path).convert('RGBA')
+    with pymupdf.open(raee_path) as raee_document:
+        raee_page = raee_document[0]
+        raee_scale = secondary_certification_height / raee_page.rect.height
+        raee_pixmap = raee_page.get_pixmap(
+                matrix = pymupdf.Matrix(raee_scale, raee_scale),
+                alpha = True)
+    raee_source = Image.frombytes(
+            'RGBA',
+            (raee_pixmap.width, raee_pixmap.height),
+            raee_pixmap.samples)
     raee_image = Image.new('L', raee_source.size, 255)
     raee_image.paste(
             raee_source.convert('L'), mask = raee_source.getchannel('A'))
@@ -203,7 +213,6 @@ def compose_label(
     img.paste(logo_int_resized, (x_pos_logo,
                                  y_pos_logo), mask = logo_int_resized)
 
-    probake_path = Path(logo_full_path).with_name("logo_probake.png")
     probake_image = Image.open(probake_path).convert("RGBA")
     probake_alpha = probake_image.getchannel("A").point(
             lambda
@@ -326,6 +335,7 @@ def label_generator_usa(
         moca_path,
         logo_full_path,
         raee_path,
+        probake_path,
         ) -> Image.Image:
     return compose_label(
             serial = serial,
@@ -350,6 +360,7 @@ def label_generator_usa(
             moca_path = moca_path,
             logo_full_path = logo_full_path,
             raee_path = raee_path,
+            probake_path = probake_path,
             )
 
 
@@ -376,9 +387,10 @@ if __name__ == "__main__":
             mode = "left",
             logo_path = str(static_dir / "logo Bernardi B.png"),
             ce_path = str(static_dir / "CE_certificazione.png"),
-            moca_path = str(static_dir / "Moca_food_safe_certificazione.png"),
+            moca_path = str(static_dir / "Moca_certificazione.png"),
             logo_full_path = str(static_dir / "logo bernardi intero.png"),
-            raee_path = str(static_dir / "Raee_certificazione.png"),
+            raee_path = str(static_dir / "Raee_certificazione.svg"),
+            probake_path = str(static_dir / "logo_probake.png"),
             )
 
     output_path = base_dir / "preview_usa.png"
