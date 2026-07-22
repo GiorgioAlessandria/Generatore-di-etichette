@@ -14,6 +14,11 @@
         <header>
             <h1 class="m-2">Creatore di etichette per le impastatrici</h1>
         </header>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} mx-3" role="alert">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
         <div class="container ms-2" style="width: auto;height: auto;">
             <div class="row" style="width: auto;height: auto;">
                 <div class="col-md-12 ps-3">

@@ -26,3 +26,18 @@ class parametri(db.Model):
 
     def __repr__(self) -> str:
         return f"{self.Parametro},{self.Valore}"
+
+
+class associazioni_etichette(db.Model):
+    __tablename__ = "AssociazioniEtichette"
+
+    Codice_articolo = db.Column(
+        db.String(255),
+        db.ForeignKey("Articoli.Codice_articolo"),
+        primary_key=True,
+        nullable=False,
+    )
+    Tipo_etichetta = db.Column(db.String(100), nullable=False)
+
+    def __repr__(self) -> str:
+        return f"{self.Codice_articolo},{self.Tipo_etichetta}"
