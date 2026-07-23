@@ -7,9 +7,11 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 
 
-def create_app() -> Flask:
+def create_app(config_override: dict | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=True, template_folder="templates")
     app.config.from_file("config.toml", load=tomllib.load, text=False)
+    if config_override:
+        app.config.update(config_override)
     db.init_app(app)
 
     import models  # noqa: F401 - registra tutti i modelli SQLAlchemy

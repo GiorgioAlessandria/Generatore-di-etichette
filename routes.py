@@ -10,6 +10,7 @@ from werkzeug.utils import secure_filename
 
 from label_service import (
     GENERATORI_ETICHETTE,
+    TIPO_ETICHETTA_STANDARD,
     VarianteEtichettaNonDisponibile,
     etichette_in_pdf,
     genera_etichetta,
@@ -17,7 +18,7 @@ from label_service import (
     varianti_etichette_disponibili,
 )
 from models import articoli, associazioni_etichette, parametri
-from pdf_reader import reader
+from pdf_reader import ARTICLE_RE, reader
 
 
 def carica_parametri() -> dict[str, str]:
@@ -252,6 +253,87 @@ def register_routes(app, db):
             ).all(),
             varianti=varianti_etichette_disponibili(),
             varianti_registrate=set(GENERATORI_ETICHETTE),
+        )
+
+    @app.route("/articles", methods=["GET", "POST"])
+    def gestione_anagrafiche():
+        if request.method == "POST":
+            codice = normalizza_codice_articolo(request.form.get("codice_articolo"))
+            tipo_etichetta = str(
+                request.form.get("tipo_etichetta") or TIPO_ETICHETTA_STANDARD
+            ).strip()
+            valori = {
+                "Descrizione": str(request.form.get("descrizione") or "").strip(),
+                "Voltaggio": str(request.form.get("voltaggio") or "").strip(),
+                "Corrente": str(request.form.get("corrente") or "").strip(),
+                "Potenza": str(request.form.get("potenza") or "").strip(),
+                "Fase": str(request.form.get("fase") or "").strip(),
+                "Frequenza": str(request.form.get("frequenza") or "").strip(),
+                "Peso": str(request.form.get("peso") or "").strip(),
+            }
+
+            try:
+                if not ARTICLE_RE.fullmatch(codice):
+                    raise ValueError(
+                        "Il codice articolo deve contenere da 9 a 11 caratteri, "
+                        "iniziare con due lettere e contenere almeno un numero."
+                    )
+                if any(not valore for valore in valori.values()):
+                    raise ValueError("Tutti i campi dell'anagrafica sono obbligatori.")
+                if tipo_etichetta not in GENERATORI_ETICHETTE:
+                    raise ValueError("Tipologia di etichetta non disponibile.")
+
+                articolo = db.session.get(articoli, codice)
+                nuovo = articolo is None
+                if nuovo:
+                    articolo = articoli(Codice_articolo=codice, **valori)
+                    db.session.add(articolo)
+                else:
+                    for campo, valore in valori.items():
+                        setattr(articolo, campo, valore)
+
+                associazione = db.session.get(associazioni_etichette, codice)
+                if tipo_etichetta == TIPO_ETICHETTA_STANDARD:
+                    if associazione is not None:
+                        db.session.delete(associazione)
+                elif associazione is None:
+                    db.session.add(
+                        associazioni_etichette(
+                            Codice_articolo=codice,
+                            Tipo_etichetta=tipo_etichetta,
+                        )
+                    )
+                else:
+                    associazione.Tipo_etichetta = tipo_etichetta
+
+                db.session.commit()
+                operazione = "creata" if nuovo else "aggiornata"
+                flash(f"Anagrafica {codice} {operazione} correttamente.", "success")
+                return redirect(url_for("gestione_anagrafiche", codice=codice))
+            except (ValueError, SQLAlchemyError) as errore:
+                db.session.rollback()
+                flash(str(errore), "danger")
+
+        codice_selezionato = normalizza_codice_articolo(request.args.get("codice"))
+        articolo_modifica = (
+            db.session.get(articoli, codice_selezionato)
+            if codice_selezionato
+            else None
+        )
+        associazioni_per_articolo = {
+            associazione.Codice_articolo: associazione.Tipo_etichetta
+            for associazione in associazioni_etichette.query.all()
+        }
+        tipo_etichetta_selezionato = associazioni_per_articolo.get(
+            codice_selezionato, TIPO_ETICHETTA_STANDARD
+        )
+        return render_template(
+            "anagrafiche.j2",
+            articolo_modifica=articolo_modifica,
+            articoli_elenco=articoli.query.order_by(articoli.Codice_articolo).all(),
+            associazioni_per_articolo=associazioni_per_articolo,
+            tipi_etichetta=sorted(GENERATORI_ETICHETTE),
+            tipo_etichetta_selezionato=tipo_etichetta_selezionato,
         )
 
     @app.route("/parametrization", methods=["GET", "POST"])

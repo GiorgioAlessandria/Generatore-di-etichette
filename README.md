@@ -5,6 +5,7 @@ Applicazione Flask per generare etichette da un ordine di produzione oppure da i
 ## Struttura
 
 - `app.py`: crea e configura l'applicazione Flask.
+- `run.py`: avvia il sistema in locale usando i file della cartella corrente.
 - `routes.py`: contiene solamente le pagine web e la gestione delle richieste.
 - `label_service.py`: seleziona il layout, applica il fallback standard e crea PNG/PDF.
 - `pattern_generator_lissajour.py`: layout standard.
@@ -26,6 +27,10 @@ GENERATORI_ETICHETTE = {
 
 Un articolo associato a `usa` usa il layout ProBake. Un articolo senza associazione usa sempre `standard`. La stessa regola vale per generazione automatica e manuale.
 
+## Anagrafiche articoli
+
+La pagina `Anagrafiche articoli` permette di creare nuovi codici e modificare quelli esistenti. Il nome dell'anagrafica si modifica nel campo `Nome / descrizione`. Dalla stessa pagina si sceglie anche il layout: `Standard` usa il fallback principale, mentre `USA / ProBake` crea l'associazione dedicata. Il codice viene normalizzato in maiuscolo e, durante la modifica, resta bloccato per non interrompere le associazioni già configurate.
+
 ## Installazione
 
 ```powershell
@@ -33,7 +38,15 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Prima dell'avvio, verificare tutti i percorsi in `instance/config.toml`, in particolare `RAEE_PATH` e `PROBAKE_PATH`.
+## Avvio locale
+
+```powershell
+.\.venv\Scripts\python.exe run.py
+```
+
+Aprire poi `http://127.0.0.1:5000`. `run.py` usa automaticamente il database, la cartella upload e le immagini presenti nel progetto; non è necessario modificare i percorsi IIS in `instance/config.toml`.
+
+Per la distribuzione IIS, verificare invece tutti i percorsi in `instance/config.toml`, in particolare `RAEE_PATH` e `PROBAKE_PATH`.
 
 ## Verifica
 

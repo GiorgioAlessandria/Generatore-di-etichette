@@ -97,6 +97,7 @@ class LabelServiceTest(unittest.TestCase):
         self.assertEqual(client.get("/manual-upload").status_code, 200)
         self.assertEqual(client.get("/parametrization").status_code, 200)
         self.assertEqual(client.get("/label-associations").status_code, 200)
+        self.assertEqual(client.get("/articles").status_code, 200)
 
         risposta = client.post(
             "/label-associations",
@@ -109,6 +110,37 @@ class LabelServiceTest(unittest.TestCase):
         self.assertEqual(risposta.status_code, 302)
         associazione = db.session.get(associazioni_etichette, "TEST00001")
         self.assertEqual(associazione.Tipo_etichetta, "usa")
+
+    def test_creazione_e_modifica_anagrafica(self):
+        self.app.config["SECRET_KEY"] = "test"
+        register_routes(self.app, db)
+        client = self.app.test_client()
+        dati = {
+            "codice_articolo": "ab1234567",
+            "descrizione": "Nuova macchina",
+            "voltaggio": "400",
+            "corrente": "10",
+            "potenza": "5000",
+            "fase": "F 3",
+            "frequenza": "50",
+            "peso": "120",
+            "tipo_etichetta": "usa",
+        }
+
+        self.assertEqual(client.post("/articles", data=dati).status_code, 302)
+        articolo = db.session.get(articoli, "AB1234567")
+        self.assertIsNotNone(articolo)
+        self.assertEqual(articolo.Descrizione, "Nuova macchina")
+        associazione = db.session.get(associazioni_etichette, "AB1234567")
+        self.assertEqual(associazione.Tipo_etichetta, "usa")
+
+        dati["descrizione"] = "Macchina aggiornata"
+        dati["peso"] = "125"
+        dati["tipo_etichetta"] = "standard"
+        self.assertEqual(client.post("/articles", data=dati).status_code, 302)
+        self.assertEqual(articolo.Descrizione, "Macchina aggiornata")
+        self.assertEqual(articolo.Peso, "125")
+        self.assertIsNone(db.session.get(associazioni_etichette, "AB1234567"))
 
     def test_entrambi_i_generatori_usano_la_stessa_interfaccia(self):
         static = Path(__file__).parent / "static"
