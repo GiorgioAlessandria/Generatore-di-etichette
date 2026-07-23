@@ -1,0 +1,15 @@
+SECRET_KEY="dev"
+SQLALCHEMY_DATABASE_URI="sqlite:///C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\db\\db_elenco.db"
+SQLALCHEMY_TRACK_MODIFICATIONS=false
+UPLOAD_FOLDER="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\flask_file_upload\\"
+LOGO_PATH="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\static\\logo Bernardi B.png"
+CE_PATH="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\static\\CE_certificazione.png"
+MOCA_PATH="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\static\\Moca_food_safe_certificazione.png"
+LOGO_FULL_PATH="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\static\\logo bernardi intero.png"
+RAEE_PATH="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\static\\Raee_certificazione.svg"
+PROBAKE_PATH="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\static\\logo_probake.png"
+PRIV_KEY_PATH="C:\\inetpub\\wwwroot\\FlaskSites\\Gen_etichette\\static\\ed25519_private.pem"
+
+
+
+

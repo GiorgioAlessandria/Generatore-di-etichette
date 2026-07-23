@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html data-bs-theme="light" lang="it">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
+    <title>Anagrafiche articoli</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='bss/css/bootstrap.min.css') }}">
+</head>
+
+<body>
+    <main class="container py-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h1>Anagrafiche articoli</h1>
+            <a class="btn btn-outline-primary" href="{{ url_for('gestione_anagrafiche') }}">Nuova anagrafica</a>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} mt-3" role="alert">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
+
+        <form method="post" class="row g-3 my-3">
+            <div class="col-md-4">
+                <label class="form-label" for="codice_articolo">Codice articolo</label>
+                <input class="form-control" id="codice_articolo" name="codice_articolo" required
+                    value="{{ articolo_modifica.Codice_articolo if articolo_modifica else '' }}"
+                    {% if articolo_modifica %}readonly{% endif %}>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label" for="descrizione">Nome / descrizione</label>
+                <input class="form-control" id="descrizione" name="descrizione" required
+                    value="{{ articolo_modifica.Descrizione if articolo_modifica else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="voltaggio">Voltaggio (V)</label>
+                <input class="form-control" id="voltaggio" name="voltaggio" required
+                    value="{{ articolo_modifica.Voltaggio if articolo_modifica else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="corrente">Corrente (A)</label>
+                <input class="form-control" id="corrente" name="corrente" required
+                    value="{{ articolo_modifica.Corrente if articolo_modifica else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="potenza">Potenza (W)</label>
+                <input class="form-control" id="potenza" name="potenza" required
+                    value="{{ articolo_modifica.Potenza if articolo_modifica else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="fase">Fase</label>
+                <input class="form-control" id="fase" name="fase" required
+                    value="{{ articolo_modifica.Fase if articolo_modifica else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="frequenza">Frequenza (Hz)</label>
+                <input class="form-control" id="frequenza" name="frequenza" required
+                    value="{{ articolo_modifica.Frequenza if articolo_modifica else '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="peso">Peso</label>
+                <input class="form-control" id="peso" name="peso" required
+                    value="{{ articolo_modifica.Peso if articolo_modifica else '' }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="tipo_etichetta">Tipologia etichetta</label>
+                <select class="form-select" id="tipo_etichetta" name="tipo_etichetta" required>
+                    {% for tipo in tipi_etichetta %}
+                    <option value="{{ tipo }}" {% if tipo == tipo_etichetta_selezionato %}selected{% endif %}>
+                        {% if tipo == 'standard' %}Standard{% elif tipo == 'usa' %}USA / ProBake{% else %}{{ tipo }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                <div class="form-text">Standard usa il layout principale; le altre scelte creano l'associazione dedicata.</div>
+            </div>
+            <div class="col-12">
+                <button class="btn btn-primary" type="submit">
+                    {{ 'Salva modifiche' if articolo_modifica else 'Crea anagrafica' }}
+                </button>
+            </div>
+        </form>
+
+        <h2 class="mt-4">Anagrafiche esistenti</h2>
+        <div class="table-responsive">
+            <table class="table table-striped table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Codice</th>
+                        <th>Descrizione</th>
+                        <th>V</th>
+                        <th>A</th>
+                        <th>W</th>
+                        <th>Fase</th>
+                        <th>Hz</th>
+                        <th>Peso</th>
+                        <th>Etichetta</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for articolo in articoli_elenco %}
+                    <tr>
+                        <td>{{ articolo.Codice_articolo }}</td>
+                        <td>{{ articolo.Descrizione }}</td>
+                        <td>{{ articolo.Voltaggio }}</td>
+                        <td>{{ articolo.Corrente }}</td>
+                        <td>{{ articolo.Potenza }}</td>
+                        <td>{{ articolo.Fase }}</td>
+                        <td>{{ articolo.Frequenza }}</td>
+                        <td>{{ articolo.Peso }}</td>
+                        <td>{{ associazioni_per_articolo.get(articolo.Codice_articolo, 'standard') }}</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary"
+                                href="{{ url_for('gestione_anagrafiche', codice=articolo.Codice_articolo) }}">Modifica</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="10">Nessuna anagrafica presente.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <a class="btn btn-secondary mt-3" href="{{ url_for('home') }}">Torna alla pagina principale</a>
+    </main>
+    <script src="{{ url_for('static', filename='bss/js/bootstrap.bundle.min.js') }}"></script>
+</body>
+
+</html>
