@@ -2,6 +2,7 @@
 
 # -*- coding: utf-8 -*-
 import matplotlib
+import pymupdf
 import qrcode.constants
 import qrcode
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -16,10 +17,7 @@ import os
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
 import matplotlib.pyplot as plt
-try:
-    from icecream import ic
-except:
-    pass
+
 matplotlib.use("Agg")
 
 
@@ -43,7 +41,6 @@ def load_font(preferred: Optional[str], size: int) -> ImageFont.FreeTypeFont:
             if os.path.isfile(f):
                 return ImageFont.truetype(f, size=size)
         except Exception:
-
             continue
     return ImageFont.load_default()
 
@@ -65,6 +62,7 @@ def sign_serial(serial: str, priv_path: str) -> bytes:
 
     return priv.sign(serial.encode("utf-8"))  # 64 bytes
 
+
 # -------------------------- QR --------------------------
 
 
@@ -80,23 +78,24 @@ def make_qr(data: str, size_px: int, logo_path) -> Image.Image:
     qr.make(fit=True)
 
     # Create the QR code image
-    qr_img = qr.make_image(
-        fill_color="black", back_color="white").convert('RGB')
+    qr_img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
 
     # Open the logo image
-    logo = Image.open(logo_path).convert('RGBA')
+    logo = Image.open(logo_path).convert("RGBA")
 
     # Resize the logo
     qr_width, qr_height = qr_img.size
-    logo_size = int(qr_width*0.30)  # Adjust size as needed
+    logo_size = int(qr_width * 0.30)  # Adjust size as needed
     logo = logo.resize((logo_size, logo_size), Image.LANCZOS)
 
     # Calculate position for the logo
     logo_position = ((qr_width - logo_size) // 2, (qr_height - logo_size) // 2)
 
     qr_array = np.array(qr_img)
-    qr_array[logo_position[0]:logo_position[0]+logo_size,
-             logo_position[1]:logo_position[1]+logo_size] = 255
+    qr_array[
+        logo_position[0] : logo_position[0] + logo_size,
+        logo_position[1] : logo_position[1] + logo_size,
+    ] = 255
     qr_img = Image.fromarray(qr_array)
 
     # Paste the logo onto the QR code
@@ -105,12 +104,13 @@ def make_qr(data: str, size_px: int, logo_path) -> Image.Image:
 
     return qr_img
 
+
 # -------------------------- pattern --------------------------
 
 
 def hash_to_params(s):
-    h = hashlib.sha256(s.encode('utf-8')).hexdigest()
-    chunks = [int(h[i:i+8], 16) for i in range(0, len(h), 8)]
+    h = hashlib.sha256(s.encode("utf-8")).hexdigest()
+    chunks = [int(h[i : i + 8], 16) for i in range(0, len(h), 8)]
     R = 100 + (chunks[0] % 200)
     r = 10 + (chunks[1] % 90)
     d = 5 + (chunks[2] % 95)
@@ -118,8 +118,17 @@ def hash_to_params(s):
     scale = 1.0 + ((chunks[4] % 50) / 100.0)
     twists = 1 + (chunks[5] % 7)
     density = 4000 + (chunks[6] % 4000)
-    stroke = 0.3 + ((chunks[7] % 70)/100.0)
-    return dict(R=R, r=r, d=d, layers=layers, scale=scale, twists=twists, density=density, stroke=stroke)
+    stroke = 0.3 + ((chunks[7] % 70) / 100.0)
+    return dict(
+        R=R,
+        r=r,
+        d=d,
+        layers=layers,
+        scale=scale,
+        twists=twists,
+        density=density,
+        stroke=stroke,
+    )
 
 
 def pattern_grid(hash_hex: str, grid: int, scale: int) -> Image.Image:
@@ -130,10 +139,10 @@ def pattern_grid(hash_hex: str, grid: int, scale: int) -> Image.Image:
         bits = (bits * reps)[:bits_needed]
     else:
         bits = bits[:bits_needed]
-    arr = np.array([255 if b == '1' else 0 for b in bits], dtype=np.uint8).reshape((grid,
-
-                                                                                    grid))
-    img_small = Image.fromarray(arr, mode='L')
+    arr = np.array([255 if b == "1" else 0 for b in bits], dtype=np.uint8).reshape(
+        (grid, grid)
+    )
+    img_small = Image.fromarray(arr, mode="L")
     return img_small.resize((grid * scale, grid * scale), resample=Image.NEAREST)
 
 
@@ -145,10 +154,10 @@ def gcd(a, b):
 
 def hash_to_lissajous_params(seed: str):
     h = hashlib.sha256(seed.encode("utf-8")).hexdigest()
-    chunks = [int(h[i:i+4], 16) for i in range(0, len(h), 4)]
-    a = 2 + int(chunks[0] % 3)         # 2..9
-    b = 3 + int(chunks[1] % 5)         # 3..9
-    if gcd(a, b) != 1:                 # forzo coprimi per chiusura pulita
+    chunks = [int(h[i : i + 4], 16) for i in range(0, len(h), 4)]
+    a = 2 + int(chunks[0] % 3)  # 2..9
+    b = 3 + int(chunks[1] % 5)  # 3..9
+    if gcd(a, b) != 1:  # forzo coprimi per chiusura pulita
         b = (b % 9) + 1
         if b < 2:
             b = 2
@@ -157,27 +166,32 @@ def hash_to_lissajous_params(seed: str):
                 if gcd(a, k) == 1:
                     b = k
                     break
-    delta = (chunks[2] % 360)*math.pi/(int(chunks[1]-chunks[0]))
-    rails = 1 + (chunks[3] % 2)     # 2..3 tracce
-    lw = 1        # 2..3 px
+    delta = (chunks[2] % 360) * math.pi / (int(chunks[1] - chunks[0]))
+    rails = 1 + (chunks[3] % 2)  # 2..3 tracce
+    lw = 1  # 2..3 px
     # lw = 1 + (chunks[4] % 2)        # 2..3 px
     margin_px = 1 + (chunks[5] % 6)  # 8..13 px
-    scale_frac = 0.85 - (chunks[6] % 10)/100.0  # 0.75..0.85
-    return dict(a=a, b=b, delta=delta, rails=rails, lw=lw, margin=margin_px, scale_frac=scale_frac)
+    scale_frac = 0.85 - (chunks[6] % 10) / 100.0  # 0.75..0.85
+    return dict(
+        a=a,
+        b=b,
+        delta=delta,
+        rails=rails,
+        lw=lw,
+        margin=margin_px,
+        scale_frac=scale_frac,
+    )
 
 
 def lissajous_points(a, b, delta, npts=4000):
     pts = []
-    for i in range(npts+1):
-        t = 2*math.pi*i/npts
-        pts.append((math.sin(a*t+delta), math.sin(b*t)))
+    for i in range(npts + 1):
+        t = 2 * math.pi * i / npts
+        pts.append((math.sin(a * t + delta), math.sin(b * t)))
     return pts
 
 
-def render_band_lissajous(seed: str,
-                          dim_mm,
-                          dpi: int,
-                          font_path="Arial"):
+def render_band_lissajous(seed: str, dim_mm, dpi: int, font_path="Arial"):
     width_mm = dim_mm[1]
     height_mm = dim_mm[0]
     p = hash_to_lissajous_params(seed)
@@ -190,29 +204,29 @@ def render_band_lissajous(seed: str,
     # band geometry
     mx = 2
     my = 2
-    uw = W - 2*mx
-    uh = H - 2*my
-    band_h = int(uh*0.8)+20
+    uw = W - 2 * mx
+    uh = H - 2 * my
+    band_h = int(uh * 0.8) + 20
 
     # posizione delle bande centrali
-    top = my + (uh - band_h)//2
-    cy = top + band_h//2
+    top = my + (uh - band_h) // 2
+    cy = top + band_h // 2
 
     # lissajous (npts alto ma non eccessivo per termica)
     npts = 25000
-    t = np.linspace(0, 2*np.pi, npts+1)
-    xx = np.sin(p["a"]*t + p["delta"])
-    yy = np.sin(p["b"]*t)
-    sx = p["scale_frac"]*(uw/2.0)
-    sy = p["scale_frac"]*(band_h/2.0)
+    t = np.linspace(0, 2 * np.pi, npts + 1)
+    xx = np.sin(p["a"] * t + p["delta"])
+    yy = np.sin(p["b"] * t)
+    sx = p["scale_frac"] * (uw / 2.0)
+    sy = p["scale_frac"] * (band_h / 2.0)
 
     # tracce parallele
     paths = []
     for r in range(p["rails"]):
-        dx = (r - (p["rails"]-1)/1.0) * (p["lw"]*1.2)
-        x = mx + uw/2.0 + sx*xx + dx
-        y = cy + sy*yy
-        y = np.clip(y, top+2, top+band_h-2)
+        dx = (r - (p["rails"] - 1) / 1.0) * (p["lw"] * 1.2)
+        x = mx + uw / 2.0 + sx * xx + dx
+        y = cy + sy * yy
+        y = np.clip(y, top + 2, top + band_h - 2)
         paths.append((x, y))
 
     # disegno con Matplotlib (nero su bianco, niente assi)
@@ -221,24 +235,30 @@ def render_band_lissajous(seed: str,
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, W)
     ax.set_ylim(H, 0)  # sistema in pixel
-    ax.axis('off')
+    ax.axis("off")
 
     # rettangolo della banda
-    ax.plot([mx, mx+uw, mx+uw, mx, mx],
-            [top, top, top+band_h, top+band_h, top],
-            linewidth=1)
+    ax.plot(
+        [mx, mx + uw, mx + uw, mx, mx],
+        [top, top, top + band_h, top + band_h, top],
+        linewidth=1,
+    )
 
     # lissajous rails
-    for (x, y) in paths:
+    for x, y in paths:
         ax.plot(x, y, linewidth=p["lw"], color="black")
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', bbox_inches='tight')
+    fig.savefig(buf, format="png", bbox_inches="tight")
     buf.seek(0)
     image = Image.open(buf)
     image = image.rotate(90)
     draw = ImageDraw.Draw(image)
-    draw.text((57, 219), "Lissajous code", fill=(0, 0, 0),
-              font=load_font(font_path, size=max(20, int(20 * 0.065))))
+    draw.text(
+        (57, 215),
+        "Lissajous code",
+        fill=(0, 0, 0),
+        font=load_font(font_path, size=max(20, int(20 * 0.065))),
+    )
     image = image.convert("RGBA")
     return image
 
@@ -268,14 +288,14 @@ def compose_label(
     ce_path: str,
     moca_path: str,
     logo_full_path: str,
-    raee_path: str
+    raee_path: str,
 ) -> Image.Image:
 
     # firma
-    sig = sign_serial(serial, priv_path)                    # 64 bytes
-    sig8 = hashlib.sha256(sig).hexdigest()[:8]             # short stamp
+    sig = sign_serial(serial, priv_path)  # 64 bytes
+    sig8 = hashlib.sha256(sig).hexdigest()[:8]  # short stamp
 
-    seed_hex = hashlib.sha256(sig).hexdigest()             # seed pattern
+    seed_hex = hashlib.sha256(sig).hexdigest()  # seed pattern
     w_px = mm_to_px(size_mm[0], dpi)
     h_px = mm_to_px(size_mm[1], dpi)
     img = Image.new("L", (w_px, h_px), 255)
@@ -292,19 +312,20 @@ def compose_label(
     # dimensioni pattern x e y
     pat_size = (20, 20)
     # pat_size = (pattern_w-8,  int(h_px/2)+30)
-    if mode == 'Con_pattern':
+    if mode == "Con_pattern":
         g = pattern_grid(seed_hex, grid=32, scale=max(6, pat_size[0] // 32))
         g = g.resize(pat_size, Image.NEAREST)
         gu = render_band_lissajous(seed_hex, pat_size, int(dpi))
         pat = Image.blend(gu, g, alpha=0.52)
     else:
         pat = render_band_lissajous(seed_hex, pat_size, int(dpi))
-    payload = f"www.bernardi.it\\{serial}"
+    payload = f"https://bernardi.it/?matricola={serial}"
     qr_side = mm_to_px(90, int(dpi))  # ~24mm
     qr_img = make_qr(payload, qr_side, logo_path)
-    qr_img = qr_img.resize((240, 240), Image.LANCZOS)
-    img.paste(pat, (pat_size[0]-40, pat_size[1]))
-    img.paste(qr_img, (-15, m+int(h_px/2)+10))
+    qr_size = 215
+    qr_img = qr_img.resize((qr_size, qr_size), Image.LANCZOS)
+    img.paste(pat, (pat_size[0] - 40, pat_size[1] - 15))
+    img.paste(qr_img, (-5, h_px - m - qr_size))
 
     # QR payload  (autosufficiente)
 
@@ -316,7 +337,7 @@ def compose_label(
 
     # titoli colonna (riga/colonna stile tabella semplice)
     x = content_x0
-    y = m
+    y = max(2, m - mm_to_px(0.8, dpi))
 
     line_gap = int(font_small.size * 0.4)
     cell_h = font_med.size + line_gap + 6
@@ -334,58 +355,91 @@ def compose_label(
         tw, th = d.textbbox((0, 0), value, font=font_med)[2:]
         d.text((content_x1 - pad - tw, y + 6), value, font=font_med, fill=0)
         y += cell_h
+
     d.rectangle([x, y, content_x1, y + cell_h], outline=0, width=1)
 
     d.text((x + 5, y + 9), "MATRICOLA serial", font=font_small, fill=0)
-    d.text((x + 470, y + font_small.size-20),
-           serial, font=font_big, fill=10)
+    serial_width = d.textbbox((0, 0), serial, font=font_big)[2]
+    d.text((content_x1 - 6 - serial_width, y + 6), serial, font=font_big, fill=10)
     y += cell_h
 
     row("MODELLO model", model)
     row("ANNO year", str(year))
-    row("Voltage - Current",
-        f"{voltage}V  -  {current}A")
-    row("Power - Phases",
-        f"{power_w}W  -  {phases}")
-    row("Frequency - Weight",
-        f"{freq}Hz - {weight_kg}Kg")
+    row("Voltage - Current", f"{voltage}V  -  {current}A")
+    row("Power - Phases", f"{power_w}W  -  {phases}")
+    row("Frequency - Weight", f"{freq}Hz - {weight_kg}Kg")
 
-    base_width = 53
-    x_pos = content_x1-57
-    y_pos = int(y)+5
+    ce_height = math.ceil(5 * dpi / 25.4)
+    moca_height = math.ceil(5.5 * dpi / 25.4)
+    raee_height = math.ceil(7.2 * dpi / 25.4)
+    certification_gap = max(1, math.ceil(0.3 * dpi / 25.4))
+    y_pos = int(y) + 2
 
-    ce_image = Image.open(ce_path).convert('L')
-    ce_image = ImageOps.invert(ce_image).point(black_func)
-    ce_height = int(ce_image.height*(base_width/ce_image.width))
-    ce_image_resized = ce_image.resize((base_width, ce_height), Image.BILINEAR)
-    img.paste(ce_image_resized, (x_pos, y_pos))
-    y_pos = y_pos+ce_height+10
+    ce_source = Image.open(ce_path).convert("RGBA")
+    ce_image = Image.new("L", ce_source.size, 255)
+    ce_image.paste(ce_source.convert("L"), mask=ce_source.getchannel("A"))
+    ce_width = round(ce_image.width * ce_height / ce_image.height)
+    ce_image = ce_image.resize((ce_width, ce_height), Image.Resampling.LANCZOS)
+    img.paste(ce_image, (content_x1 - ce_width, y_pos))
+    y_pos += ce_height + certification_gap
 
-    moca_image = Image.open(moca_path).convert('L')
-    moca_image = ImageOps.autocontrast(moca_image)
-    moca_height = int(moca_image.height*(base_width/moca_image.width))
-    moca_image_resized = moca_image.resize(
-        (base_width, moca_height), Image.BILINEAR)
-    img.paste(moca_image_resized, (x_pos, y_pos))
-    y_pos = y_pos+moca_height+10
+    moca_source = Image.open(moca_path).convert("RGBA")
+    moca_image = Image.new("L", moca_source.size, 255)
+    moca_image.paste(moca_source.convert("L"), mask=moca_source.getchannel("A"))
+    moca_width = round(moca_image.width * moca_height / moca_image.height)
+    moca_image = moca_image.resize((moca_width, moca_height), Image.Resampling.LANCZOS)
+    img.paste(moca_image, (content_x1 - moca_width, y_pos))
+    y_pos += moca_height + certification_gap
 
-    raee_image = Image.open(raee_path).convert('L')
-    raee_image = ImageOps.invert(raee_image).point(black_func)
-    raee_height = int(raee_image.height*(base_width/raee_image.width))
-    raee_image_resized = raee_image.resize(
-        (base_width, raee_height), Image.BILINEAR)
-    img.paste(raee_image_resized, (x_pos, y_pos))
+    with pymupdf.open(raee_path) as raee_document:
+        raee_page = raee_document[0]
+        raee_scale = (raee_height * 4) / raee_page.rect.height
+        raee_pixmap = raee_page.get_pixmap(
+            matrix=pymupdf.Matrix(raee_scale, raee_scale), alpha=True
+        )
+    raee_source = Image.frombytes(
+        "RGBA", (raee_pixmap.width, raee_pixmap.height), raee_pixmap.samples
+    )
+    raee_image = Image.new("L", raee_source.size, 255)
+    raee_image.paste(raee_source.convert("L"), mask=raee_source.getchannel("A"))
+    raee_ink = raee_image.point(lambda value: 255 if value < 250 else 0)
+    raee_bbox = raee_ink.getbbox()
+    if raee_bbox is None:
+        raise ValueError("Il file RAEE SVG non contiene un simbolo visibile")
+    raee_image = raee_image.crop(raee_bbox)
+    bar_start = raee_image.height - 1
+    while (
+        bar_start > 0
+        and raee_ink.crop(
+            (
+                raee_bbox[0],
+                raee_bbox[1] + bar_start - 1,
+                raee_bbox[2],
+                raee_bbox[1] + bar_start,
+            )
+        ).getbbox()
+    ):
+        bar_start -= 1
+    bar_height = round(
+        (raee_image.height - bar_start) * raee_height / raee_image.height
+    )
+    if bar_height < math.ceil(dpi / 25.4):
+        raise ValueError("La barra RAEE deve essere alta almeno 1 mm")
+    raee_width = round(raee_image.width * raee_height / raee_image.height)
+    raee_image = raee_image.resize((raee_width, raee_height), Image.Resampling.LANCZOS)
+    if y_pos + raee_height > h_px - m:
+        raise ValueError("I simboli di certificazione superano l'etichetta")
+    img.paste(raee_image, (content_x1 - raee_width, y_pos))
 
-    y_pos_logo = int(y)+9
-    x_pos_logo = int(content_x1)-535
-    logo_width = 450
-    logo_int_image = Image.open(logo_full_path).convert('RGBA')
-    logo_int_height = int(logo_int_image.height *
-                          (logo_width/logo_int_image.width))
+    y_pos_logo = int(y) + 9
+    x_pos_logo = int(content_x1) - 535
+    logo_width = 400
+    logo_int_image = Image.open(logo_full_path).convert("RGBA")
+    logo_int_height = int(logo_int_image.height * (logo_width / logo_int_image.width))
     logo_int_resized = logo_int_image.resize(
-        (logo_width, logo_int_height), Image.BILINEAR)
-    img.paste(logo_int_resized, (x_pos_logo,
-              y_pos_logo), mask=logo_int_resized)
+        (logo_width, logo_int_height), Image.BILINEAR
+    )
+    img.paste(logo_int_resized, (x_pos_logo, y_pos_logo), mask=logo_int_resized)
 
     # footer costruttore (testo verticale lungo bordo sinistro dell'area contenuti)
     footer = f"{manufacturer} – {address}"
@@ -394,8 +448,29 @@ def compose_label(
     return img
 
 
-def label_generator(serial, model, year, voltage, current, power_w, phases, freq, weight_kg, manufacturer, address,
-                    priv_path, size_label, dpi, font_path, mode, logo_path, ce_path, moca_path, logo_full_path, raee_path) -> Image.Image:
+def label_generator(
+    serial,
+    model,
+    year,
+    voltage,
+    current,
+    power_w,
+    phases,
+    freq,
+    weight_kg,
+    manufacturer,
+    address,
+    priv_path,
+    size_label,
+    dpi,
+    font_path,
+    mode,
+    logo_path,
+    ce_path,
+    moca_path,
+    logo_full_path,
+    raee_path,
+) -> Image.Image:
     Image = compose_label(
         serial=serial,
         model=model,
@@ -418,6 +493,40 @@ def label_generator(serial, model, year, voltage, current, power_w, phases, freq
         ce_path=ce_path,
         moca_path=moca_path,
         logo_full_path=logo_full_path,
-        raee_path=raee_path
+        raee_path=raee_path,
     )
     return Image
+
+
+if __name__ == "__main__":
+    base_dir = Path(__file__).resolve().parent
+    static_dir = base_dir / "static"
+
+    preview = label_generator(
+        serial="260001",
+        model="MODELLO-LISS",
+        year=2026,
+        voltage="110/120",
+        current="2,6",
+        power_w=360,
+        phases=1,
+        freq="60",
+        weight_kg=61.7,
+        manufacturer="Bernardi srl",
+        address="www.bernardi.it",
+        priv_path=str(static_dir / "ed25519_private.pem"),
+        size_label=[80, 50],
+        dpi=250,
+        font_path="Arial",
+        mode="left",
+        logo_path=str(static_dir / "logo Bernardi B.png"),
+        ce_path=str(static_dir / "CE_certificazione.png"),
+        moca_path=str(static_dir / "Moca_certificazione.png"),
+        logo_full_path=str(static_dir / "logo bernardi intero.png"),
+        raee_path=str(static_dir / "Raee_certificazione.svg"),
+    )
+
+    output_path = base_dir / "preview_lissajous.png"
+    preview.save(output_path)
+    preview.show()
+    print(f"Anteprima salvata in: {output_path}")

@@ -1,310 +1,373 @@
-# LIBRERIE ESTERNE
-from flask import render_template, request, send_file, make_response, redirect, url_for, flash
-from werkzeug.utils import secure_filename
 import os
-import datetime
-from sqlalchemy.exc import SQLAlchemyError
+import re
 import uuid
 from datetime import datetime
-import pandas as pd
 from io import BytesIO
-#### USER IMPORT ####
-from pattern_generator_lissajour import label_generator
-from pdf_reader import reader
+
+from flask import flash, make_response, redirect, render_template, request, send_file, url_for
+from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.utils import secure_filename
+
+from label_service import (
+    GENERATORI_ETICHETTE,
+    TIPO_ETICHETTA_STANDARD,
+    VarianteEtichettaNonDisponibile,
+    etichette_in_pdf,
+    genera_etichetta,
+    normalizza_codice_articolo,
+    varianti_etichette_disponibili,
+)
+from models import articoli, associazioni_etichette, parametri
+from pdf_reader import ARTICLE_RE, reader
+
+
+def carica_parametri() -> dict[str, str]:
+    return {parametro.Parametro: parametro.Valore for parametro in parametri.query.all()}
+
+
+def impostazioni_etichetta() -> tuple[list[str], int]:
+    valori = carica_parametri()
+    dimensioni = str(valori.get("size_label", "80x50")).lower().split("x")
+    if len(dimensioni) != 2 or any(float(valore) <= 0 for valore in dimensioni):
+        raise ValueError("Il parametro size_label deve avere il formato 80x50.")
+
+    dpi = int(valori.get("DPI_DEFAULT", "250"))
+    if dpi <= 0:
+        raise ValueError("Il parametro DPI_DEFAULT deve essere maggiore di zero.")
+
+    return dimensioni, dpi
 
 
 def elenco_articoli_db() -> list[str]:
-    from models import articoli
+    return [
+        normalizza_codice_articolo(articolo.Codice_articolo)
+        for articolo in articoli.query.all()
+    ]
 
-    out = []
 
-    for x in articoli.query.all():
-        parti = str(x).split("_")
-        if parti and parti[0]:
-            out.append(parti[0].strip().upper())
+def valori_articoli_odp(valori_letti: list[dict]) -> list[dict]:
+    codici = {
+        normalizza_codice_articolo(valore.get("Articolo"))
+        for valore in valori_letti
+        if valore.get("Articolo")
+    }
+    articoli_trovati = {
+        normalizza_codice_articolo(articolo.Codice_articolo): articolo
+        for articolo in articoli.query.filter(articoli.Codice_articolo.in_(codici)).all()
+    }
 
-    return out
+    risultato = []
+    for valore in valori_letti:
+        codice = normalizza_codice_articolo(valore.get("Articolo"))
+        articolo = articoli_trovati.get(codice)
+        if articolo is None:
+            continue
+
+        risultato.append(
+            {
+                "Matricola": str(valore.get("Matricola") or ""),
+                "Articolo": codice,
+                "Voltaggio": articolo.Voltaggio,
+                "Corrente": articolo.Corrente,
+                "Potenza": articolo.Potenza,
+                "Fase": articolo.Fase,
+                "Frequenza": articolo.Frequenza,
+                "Peso": articolo.Peso,
+            }
+        )
+
+    return risultato
+
+
+def dati_generatore_da_articolo(articolo: dict) -> dict:
+    matricola = str(articolo["Matricola"])
+    return {
+        "matricola": matricola,
+        "modello": normalizza_codice_articolo(articolo["Articolo"]),
+        "anno": "20" + matricola[:2],
+        "voltaggio": str(articolo["Voltaggio"]),
+        "corrente": str(articolo["Corrente"]),
+        "potenza": str(articolo["Potenza"]),
+        "fasi": str(articolo["Fase"]),
+        "frequenza": str(articolo["Frequenza"]),
+        "peso": str(articolo["Peso"]),
+    }
+
+
+def dati_generatore_da_form() -> dict:
+    return {
+        "matricola": str(request.form.get("matricola") or "").strip(),
+        "modello": normalizza_codice_articolo(request.form.get("modello")),
+        "anno": str(request.form.get("anno") or "").strip(),
+        "voltaggio": str(request.form.get("voltaggio") or "").strip(),
+        "corrente": str(request.form.get("corrente") or "").strip(),
+        "potenza": str(request.form.get("potenza") or "").strip(),
+        "fasi": str(request.form.get("fasi") or "").strip(),
+        "frequenza": str(request.form.get("frequenza") or "").strip(),
+        "peso": str(request.form.get("peso") or "").strip(),
+    }
+
 
 def register_routes(app, db):
-    def valori_default_etichette_modifica() -> pd.DataFrame:
-        from models import parametri
-        dict_params = dict()
-        for x in parametri.query.all():
-            x = str(x).split(",")
-            dict_params[x[0]] = x[1]
-        parametri = pd.DataFrame([
-            dict_params])
-        return parametri
-
-    def valori_default_etichette() -> pd.DataFrame:
-        from models import parametri
-        dict_params = dict()
-        for x in parametri.query.all():
-            x = str(x).split(",")
-            dict_params[x[0]] = x[1]
-        parametri = pd.DataFrame([
-            dict_params])
-        return parametri
-
-    def valori_articoli_odp(dict_in) -> pd.DataFrame:
-        from models import articoli
-        df_in = pd.DataFrame(dict_in, columns=["Matricola", "Articolo"])
-        articoli_in = df_in['Articolo'].drop_duplicates().to_list()
-        list_articoli = list()
-        for x in articoli.query.all():
-            x = str(x).split("_")
-            list_articoli.append(x)
-        df_articoli_query = pd.DataFrame(
-            list_articoli, columns=['Articolo', 'Descrizione', 'Voltaggio', 'Corrente', 'Potenza', 'Fase', 'Frequenza', 'Peso'])
-        df_out = pd.merge(df_in, df_articoli_query, on='Articolo', how='inner')
-        return df_out
-
     @app.route("/")
     def home():
-        print(app.config['UPLOAD_FOLDER'])
         return render_template("caricamento_automatico.j2")
 
     @app.route("/upload", methods=["POST"])
     def inserimento_etichette():
-        if 'ODP' in request.files:
-            try:
-                file = request.files['ODP']
-                filename = secure_filename(str(file.filename))
-                file.save(os.path.join(
-                    app.config['UPLOAD_FOLDER'], str(filename))
+        file = request.files.get("ODP")
+        if file is None or not file.filename:
+            flash("Seleziona un PDF dell'ordine di produzione.", "danger")
+            return render_template("caricamento_automatico.j2"), 400
+
+        filename = secure_filename(file.filename)
+        filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+
+        try:
+            file.save(filepath)
+            valori_letti = reader(filepath, known_articles=elenco_articoli_db())
+
+            if not valori_letti or not any(x.get("Articolo") for x in valori_letti):
+                raise ValueError("Nessun codice articolo trovato nel PDF.")
+            if not any(x.get("Matricola") for x in valori_letti):
+                raise ValueError("Nessuna matricola trovata nel PDF.")
+
+            valori_articoli = valori_articoli_odp(valori_letti)
+            if not valori_articoli:
+                codici = ", ".join(
+                    sorted({x.get("Articolo", "") for x in valori_letti if x.get("Articolo")})
                 )
-                filepath = os.path.join(app.config['UPLOAD_FOLDER'], str(filename))
+                raise ValueError(
+                    f"Codice articolo letto dal PDF ma non trovato in anagrafica: {codici}"
+                )
 
-                known_articles = elenco_articoli_db()
-                dict_odp_values = reader(filepath, known_articles = known_articles)
+            size_mm, dpi = impostazioni_etichetta()
+            etichette = [
+                genera_etichetta(
+                    dati_generatore_da_articolo(articolo), app.config, size_mm, dpi
+                )
+                for articolo in valori_articoli
+            ]
+            pdf = etichette_in_pdf(etichette, dpi)
+            nome_pdf = f"etichette_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+            risposta = make_response(
+                send_file(
+                    pdf,
+                    as_attachment=True,
+                    download_name=nome_pdf,
+                    mimetype="application/pdf",
+                )
+            )
+            risposta.headers["Cache-Control"] = "no-store"
+            return risposta
 
-                print("VALORI LETTI DAL PDF:", dict_odp_values)
-
-                if not dict_odp_values or not any(x.get("Articolo") for x in dict_odp_values):
-                    flash("Nessun codice articolo trovato nel PDF.", "danger")
-                    os.remove(filepath)
-                    return render_template("caricamento_automatico.j2"), 400
-
-                if not any(x.get("Matricola") for x in dict_odp_values):
-                    flash("Nessuna matricola trovata nel PDF.", "danger")
-                    os.remove(filepath)
-                    return render_template("caricamento_automatico.j2"), 400
-
-                valori_default = valori_default_etichette()
-                df_articoli = valori_articoli_odp(dict_odp_values)
-
-                if df_articoli.empty:
-                    codici_letti = ", ".join(
-                            sorted({x.get("Articolo", "") for x in dict_odp_values if x.get("Articolo")})
-                            )
-                    flash(
-                            f"Codice articolo letto dal PDF ma non trovato in anagrafica: {codici_letti}",
-                            "danger"
-                            )
-                    os.remove(filepath)
-                    return render_template("caricamento_automatico.j2"), 400
-
-                list_label = []
-                for _, articolo in df_articoli.iterrows():
-                    matricola = str(articolo['Matricola'])
-                    modello = str(articolo['Articolo'])
-                    anno = "20" + articolo['Matricola'][0:2]
-                    voltaggio = str(articolo['Voltaggio'])
-                    corrente = str(articolo['Corrente'])
-                    potenza = str(articolo['Potenza'])
-                    fasi = str(articolo['Fase'])
-                    frequenza = str(articolo['Frequenza'])
-                    peso = str(articolo['Peso'])
-                    size_mm = list(
-                        str(valori_default['size_label'][0]).split("x"))
-                    dpi = str(valori_default['DPI_DEFAULT'][0])
-                    label = label_generator(
-                        matricola,
-                        modello,
-                        anno,
-                        voltaggio,
-                        corrente,
-                        potenza,
-                        fasi,
-                        frequenza,
-                        peso,
-                        "Bernardi srl",
-                        "www.bernardi.it",
-                        app.config['PRIV_KEY_PATH'],
-                        size_mm,
-                        dpi,
-                        'Arial',
-                        'left',
-                        app.config['LOGO_PATH'],
-                        app.config['CE_PATH'],
-                        app.config['MOCA_PATH'],
-                        app.config['LOGO_FULL_PATH'],
-                        app.config['RAEE_PATH']
-                    )
-                    list_label.append(label)
-                pdf_buf = BytesIO()
-                list_label[0].save(
-                        pdf_buf,
-                        format = "PDF",
-                        save_all = True,
-                        append_images = list_label[1:]
-                        )
-                pdf_buf.seek(0)
-
-                nome_pdf = f"etichette_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-
-                resp = make_response(send_file(
-                        pdf_buf,
-                        as_attachment = True,
-                        download_name = nome_pdf,
-                        mimetype = "application/pdf"
-                        ))
-                resp.headers["Cache-Control"] = "no-store"
-                filepath = os.path.join(
-                    app.config['UPLOAD_FOLDER'], str(filename))
+        except (ValueError, VarianteEtichettaNonDisponibile) as errore:
+            flash(str(errore), "danger")
+            return render_template("caricamento_automatico.j2"), 400
+        except Exception:
+            app.logger.exception("Errore durante la generazione automatica")
+            flash("Errore durante la generazione delle etichette.", "danger")
+            return render_template("caricamento_automatico.j2"), 500
+        finally:
+            if os.path.isfile(filepath):
                 os.remove(filepath)
-            except:
-                return render_template("caricamento_automatico.j2")
-            return resp
-
-        return "Errore nel caricamento del file"
 
     @app.route("/manual-upload", methods=["GET", "POST"])
     def inserimento_manuale_etichette():
-        val = valori_default_etichette()
-        if request.method == "POST":
-            matricola = str(request.form.get('matricola'))
-            modello = str(request.form.get('modello'))
-            anno = str(request.form.get('anno'))
-            voltaggio = str(request.form.get('voltaggio'))
-            corrente = str(request.form.get('corrente'))
-            potenza = str(request.form.get('potenza'))
-            fasi = str(request.form.get('fasi'))
-            frequenza = str(request.form.get('frequenza'))
-            peso = str(request.form.get('peso'))
-            size_mm = list(str(val['size_label'][0]).split("x"))
-            dpi = str(val['DPI_DEFAULT'][0])
-            label = label_generator(
-                matricola,
-                modello,
-                anno,
-                voltaggio,
-                corrente,
-                potenza,
-                fasi,
-                frequenza,
-                peso,
-                "Bernardi srl",
-                "www.bernardi.it",
-                app.config['PRIV_KEY_PATH'],
-                size_mm,
-                dpi,
-                'Arial',
-                'left',
-                app.config['LOGO_PATH'],
-                app.config['CE_PATH'],
-                app.config['MOCA_PATH'],
-                app.config['LOGO_FULL_PATH'],
-                app.config['RAEE_PATH']
-            )
-            buf = BytesIO()
-            label.save(buf, format="PNG")
-            buf.seek(0)
-
-            filename = f"etichetta_{matricola}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
-            resp = make_response(send_file(
-                    buf,
-                    mimetype = "image/png",
-                    as_attachment = True,
-                    download_name = filename,
-                    ))
-            resp.headers["Cache-Control"] = "no-store"
-            return resp
-        else:
+        if request.method == "GET":
             return render_template("caricamento_manuale.j2")
 
-    @app.route("/parametrization", methods=["GET", "POST"])
-    def parametri():
-        from models import parametri as ParametriModel  # se necessario qui
-        messaggio = None
-        errore = None
-
-        if request.method == "POST":
-            dimensioni = (request.form.get(
-                "dimensioni_etichette") or "").strip()
-            dpi = (request.form.get("dpi") or "").strip()
-            aggiornato = False
-            try:
-                # size_label
-                if dimensioni:
-                    parametro_dimensioni = ParametriModel.query.filter_by(
-                        Parametro="size_label").first()
-                    if parametro_dimensioni:
-                        parametro_dimensioni.Valore = dimensioni
-                    else:
-                        db.session.add(ParametriModel(
-                            id=str(uuid.uuid4()),
-                            Parametro="size_label",
-                            Valore=dimensioni
-                        ))
-                    aggiornato = True
-                # DPI_DEFAULT
-                if dpi:
-                    parametro_dpi = ParametriModel.query.filter_by(
-                        Parametro="DPI_DEFAULT").first()
-                    if parametro_dpi:
-                        parametro_dpi.Valore = dpi
-                    else:
-                        db.session.add(ParametriModel(
-                            id=str(uuid.uuid4()),
-                            Parametro="DPI_DEFAULT",
-                            Valore=dpi
-                        ))
-                    aggiornato = True
-
-                if aggiornato:
-                    db.session.commit()
-                    # usa flash/redirect (PRG) oppure passa messaggio via querystring
-                    flash("Parametri aggiornati correttamente.", "success")
-                    return redirect(url_for("parametri"))
-                else:
-                    errore = "Nessun valore valido fornito."
-
-            except SQLAlchemyError as e:
-                db.session.rollback()
-                errore = f"Errore durante il salvataggio: {str(e)}"
-
-            # In caso di POST senza aggiornamenti o con errore, continua e renderizza sotto.
-
-        # --- GET (e anche POST con errore) ---
-        # Ricava i valori correnti con fallback safe
-        dimensioni_correnti = ""
-        dpi_corrente = ""
-
+        dati = dati_generatore_da_form()
         try:
-            # deve restituire un df o dict
-            valori_correnti = valori_default_etichette_modifica()
-            # Se è un DataFrame come nel tuo codice:
-            if hasattr(valori_correnti, "columns") and len(getattr(valori_correnti, "index", [])) > 0:
-                if "size_label" in valori_correnti.columns:
-                    dimensioni_correnti = valori_correnti.at[0, "size_label"]
-                if "DPI_DEFAULT" in valori_correnti.columns:
-                    dpi_corrente = valori_correnti.at[0, "DPI_DEFAULT"]
-            # In alternativa, se fosse un dict:
-            elif isinstance(valori_correnti, dict):
-                dimensioni_correnti = valori_correnti.get("size_label", "")
-                dpi_corrente = valori_correnti.get("DPI_DEFAULT", "")
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            flash(f"Errore generazione etichette: {e}", "danger")
-            return render_template("caricamento_automatico.j2"), 500
+            size_mm, dpi = impostazioni_etichetta()
+            etichetta = genera_etichetta(dati, app.config, size_mm, dpi)
+            immagine = BytesIO()
+            etichetta.save(immagine, format="PNG", dpi=(dpi, dpi))
+            immagine.seek(0)
 
-        # Se hai usato flash per i messaggi, puoi non passare messaggio/errore qui.
+            filename = f"etichetta_{dati['matricola']}_{datetime.now():%Y%m%d_%H%M%S}.png"
+            risposta = make_response(
+                send_file(
+                    immagine,
+                    mimetype="image/png",
+                    as_attachment=True,
+                    download_name=filename,
+                )
+            )
+            risposta.headers["Cache-Control"] = "no-store"
+            return risposta
+        except (ValueError, VarianteEtichettaNonDisponibile) as errore:
+            flash(str(errore), "danger")
+            return render_template("caricamento_manuale.j2"), 400
+        except Exception:
+            app.logger.exception("Errore durante la generazione manuale")
+            flash("Errore durante la generazione dell'etichetta.", "danger")
+            return render_template("caricamento_manuale.j2"), 500
+
+    @app.route("/label-associations", methods=["GET", "POST"])
+    def gestione_associazioni_etichette():
+        if request.method == "POST":
+            azione = str(request.form.get("azione") or "").strip().lower()
+            codice = normalizza_codice_articolo(request.form.get("codice_articolo"))
+
+            try:
+                associazione = db.session.get(associazioni_etichette, codice)
+
+                if azione == "elimina":
+                    if associazione is None:
+                        flash(f"Nessuna associazione trovata per {codice}.", "warning")
+                    else:
+                        db.session.delete(associazione)
+                        db.session.commit()
+                        flash(f"Associazione per {codice} eliminata.", "success")
+                elif azione == "salva":
+                    tipo = str(request.form.get("tipo_etichetta") or "").strip()
+                    if db.session.get(articoli, codice) is None:
+                        flash(f"Articolo {codice} non presente in anagrafica.", "danger")
+                    elif tipo not in varianti_etichette_disponibili():
+                        flash("Variante etichetta non disponibile.", "danger")
+                    else:
+                        if associazione is None:
+                            associazione = associazioni_etichette(
+                                Codice_articolo=codice, Tipo_etichetta=tipo
+                            )
+                            db.session.add(associazione)
+                        else:
+                            associazione.Tipo_etichetta = tipo
+                        db.session.commit()
+                        flash(f"Associazione {codice} → {tipo} salvata.", "success")
+                else:
+                    flash("Operazione non valida.", "danger")
+            except SQLAlchemyError:
+                db.session.rollback()
+                app.logger.exception("Errore durante il salvataggio dell'associazione")
+                flash("Errore durante il salvataggio dell'associazione.", "danger")
+
+            return redirect(url_for("gestione_associazioni_etichette"))
+
+        return render_template(
+            "associazioni_etichette.j2",
+            articoli=articoli.query.order_by(articoli.Codice_articolo).all(),
+            associazioni=associazioni_etichette.query.order_by(
+                associazioni_etichette.Codice_articolo
+            ).all(),
+            varianti=varianti_etichette_disponibili(),
+            varianti_registrate=set(GENERATORI_ETICHETTE),
+        )
+
+    @app.route("/articles", methods=["GET", "POST"])
+    def gestione_anagrafiche():
+        if request.method == "POST":
+            codice = normalizza_codice_articolo(request.form.get("codice_articolo"))
+            tipo_etichetta = str(
+                request.form.get("tipo_etichetta") or TIPO_ETICHETTA_STANDARD
+            ).strip()
+            valori = {
+                "Descrizione": str(request.form.get("descrizione") or "").strip(),
+                "Voltaggio": str(request.form.get("voltaggio") or "").strip(),
+                "Corrente": str(request.form.get("corrente") or "").strip(),
+                "Potenza": str(request.form.get("potenza") or "").strip(),
+                "Fase": str(request.form.get("fase") or "").strip(),
+                "Frequenza": str(request.form.get("frequenza") or "").strip(),
+                "Peso": str(request.form.get("peso") or "").strip(),
+            }
+
+            try:
+                if not ARTICLE_RE.fullmatch(codice):
+                    raise ValueError(
+                        "Il codice articolo deve contenere da 9 a 11 caratteri, "
+                        "iniziare con due lettere e contenere almeno un numero."
+                    )
+                if any(not valore for valore in valori.values()):
+                    raise ValueError("Tutti i campi dell'anagrafica sono obbligatori.")
+                if tipo_etichetta not in GENERATORI_ETICHETTE:
+                    raise ValueError("Tipologia di etichetta non disponibile.")
+
+                articolo = db.session.get(articoli, codice)
+                nuovo = articolo is None
+                if nuovo:
+                    articolo = articoli(Codice_articolo=codice, **valori)
+                    db.session.add(articolo)
+                else:
+                    for campo, valore in valori.items():
+                        setattr(articolo, campo, valore)
+
+                associazione = db.session.get(associazioni_etichette, codice)
+                if tipo_etichetta == TIPO_ETICHETTA_STANDARD:
+                    if associazione is not None:
+                        db.session.delete(associazione)
+                elif associazione is None:
+                    db.session.add(
+                        associazioni_etichette(
+                            Codice_articolo=codice,
+                            Tipo_etichetta=tipo_etichetta,
+                        )
+                    )
+                else:
+                    associazione.Tipo_etichetta = tipo_etichetta
+
+                db.session.commit()
+                operazione = "creata" if nuovo else "aggiornata"
+                flash(f"Anagrafica {codice} {operazione} correttamente.", "success")
+                return redirect(url_for("gestione_anagrafiche", codice=codice))
+            except (ValueError, SQLAlchemyError) as errore:
+                db.session.rollback()
+                flash(str(errore), "danger")
+
+        codice_selezionato = normalizza_codice_articolo(request.args.get("codice"))
+        articolo_modifica = (
+            db.session.get(articoli, codice_selezionato)
+            if codice_selezionato
+            else None
+        )
+        associazioni_per_articolo = {
+            associazione.Codice_articolo: associazione.Tipo_etichetta
+            for associazione in associazioni_etichette.query.all()
+        }
+        tipo_etichetta_selezionato = associazioni_per_articolo.get(
+            codice_selezionato, TIPO_ETICHETTA_STANDARD
+        )
+        return render_template(
+            "anagrafiche.j2",
+            articolo_modifica=articolo_modifica,
+            articoli_elenco=articoli.query.order_by(articoli.Codice_articolo).all(),
+            associazioni_per_articolo=associazioni_per_articolo,
+            tipi_etichetta=sorted(GENERATORI_ETICHETTE),
+            tipo_etichetta_selezionato=tipo_etichetta_selezionato,
+        )
+
+    @app.route("/parametrization", methods=["GET", "POST"])
+    def gestione_parametri():
+        if request.method == "POST":
+            dimensioni = str(request.form.get("dimensioni_etichette") or "").strip()
+            dpi = str(request.form.get("dpi") or "").strip()
+
+            try:
+                if not re.fullmatch(r"\d+(?:[.,]\d+)?x\d+(?:[.,]\d+)?", dimensioni):
+                    raise ValueError("Le dimensioni devono avere il formato 80x50.")
+                if int(dpi) <= 0:
+                    raise ValueError("I DPI devono essere maggiori di zero.")
+
+                for nome, valore in (("size_label", dimensioni.replace(",", ".")), ("DPI_DEFAULT", dpi)):
+                    parametro = parametri.query.filter_by(Parametro=nome).first()
+                    if parametro is None:
+                        parametro = parametri(
+                            id=str(uuid.uuid4()), Parametro=nome, Valore=valore
+                        )
+                        db.session.add(parametro)
+                    else:
+                        parametro.Valore = valore
+
+                db.session.commit()
+                flash("Parametri aggiornati correttamente.", "success")
+                return redirect(url_for("gestione_parametri"))
+            except (ValueError, SQLAlchemyError) as errore:
+                db.session.rollback()
+                flash(str(errore), "danger")
+
+        valori = carica_parametri()
         return render_template(
             "parametrization.j2",
-            dimensioni_etichette=dimensioni_correnti,
-            dpi=dpi_corrente,
-            messaggio=messaggio,
-            errore=errore
+            dimensioni_etichette=valori.get("size_label", "80x50"),
+            dpi=valori.get("DPI_DEFAULT", "250"),
         )

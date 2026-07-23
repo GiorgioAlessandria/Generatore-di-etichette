@@ -13,11 +13,11 @@
         <header style="width: auto;height: auto;">
             <h1 class="ms-2 ps-2 me-2 mt-2 mb-2">Parametri</h1>
         </header>
-        {% if messaggio %}
-        <p>{{ messaggio }}</p>
-        {% elif errore %}
-        <p>{{ errore }}</p>
-        {% endif %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} mx-3" role="alert">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
         <div class="container ms-2 ps-4" style="width: auto;height: auto;">
             <div class="row" style="width: auto;height: auto;">
                 <div class="col-md-12 ps-3" style="height: auto;width: auto;">
@@ -29,17 +29,20 @@
                             lxh)</label><input class="form-control d-flex" type="text" name="dimensioni_etichette"
                             required=""
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"
-                            placeholder="80x50"><label class="form-label" for="dpi"
+                            value="{{ dimensioni_etichette }}" placeholder="80x50"><label class="form-label" for="dpi"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Dpi</label><input
                             class="form-control" type="text" name="dpi" required=""
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"
-                            placeholder="250"><input class="btn btn-lg btn-primary ms-0 me-0 mt-2 mb-2" type="submit">
+                            value="{{ dpi }}" placeholder="250"><input class="btn btn-lg btn-primary ms-0 me-0 mt-2 mb-2" type="submit">
                     </form>
                 </div>
             </div>
         </div>
-    </main><a class="btn btn-primary btn-lg ms-4 mt-2" role="button" href="/">Torna
-        indietro</a>
+        <a class="btn btn-outline-primary btn-lg ms-4 mt-2" role="button"
+            href="{{ url_for('gestione_associazioni_etichette') }}">Associazioni etichette</a>
+        <a class="btn btn-outline-primary btn-lg ms-2 mt-2" role="button"
+            href="{{ url_for('gestione_anagrafiche') }}">Anagrafiche articoli</a>
+    </main><a class="btn btn-primary btn-lg ms-4 mt-2" role="button" href="/">Torna indietro</a>
     <script src="{{ url_for('static', filename='bss/js/bootstrap.bundle.min.js') }}"></script>
 </body>
 

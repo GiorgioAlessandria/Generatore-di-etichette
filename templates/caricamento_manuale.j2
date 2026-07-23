@@ -13,13 +13,18 @@
         <header style="width: auto;height: auto;">
             <h1 class="ms-2 ps-2 me-2 mt-2 mb-2">Creatore manuale</h1>
         </header>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} mx-3" role="alert">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
         <div class="container ms-2 ps-4" style="width: auto;height: auto;">
             <div class="row" style="width: auto;height: auto;">
                 <div class="col-md-12 ps-3" style="height: auto;width: auto;">
                     <p class="ms-0 ps-0 me-3 mt-4 mb-0" style="font-size: 25px;">Creazione manuale: compila i campi e
                         crea l'etichetta</p>
                     <form class="text-start d-flex flex-column justify-content-start ms-5 me-4 mt-0 mb-2 visible"
-                        action="/upload" method="post" enctype="multipart/form-data" style="height: auto;width: auto;">
+                        action="/manual-upload" method="post" enctype="multipart/form-data" style="height: auto;width: auto;">
                         <label class="form-label d-flex" for="matricola"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Matricola
                             macchina</label><input class="form-control d-flex" type="text" name="matricola" required=""
@@ -63,7 +68,7 @@
         </div>
     </main><a class="btn btn-primary btn-lg ms-4 mt-2" role="button" href="/">Torna
         indietro</a>
-    <script src="{{ url_for('static', filename='bss/js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='bss/js/bootstrap.min.js') }}"></script>
 </body>
 
 </html>
