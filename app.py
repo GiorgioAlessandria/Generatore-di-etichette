@@ -21,20 +21,54 @@ def create_app(config_override: dict | None = None) -> Flask:
     with app.app_context():
         db.create_all()
         if db.engine.dialect.name == "sqlite":
-            colonne = {
-                colonna["name"]
-                for colonna in inspect(db.engine).get_columns("AssociazioniEtichette")
-            }
-            nuove_colonne = {
-                "Sito_internet": "VARCHAR(255)",
-                "Url_qrcode": "VARCHAR(500)",
-            }
-            for nome, tipo in nuove_colonne.items():
-                if nome not in colonne:
+            tabelle = set(inspect(db.engine).get_table_names())
+            if "AssociazioniEtichette" in tabelle:
+                colonne = {
+                    colonna["name"]
+                    for colonna in inspect(db.engine).get_columns(
+                        "AssociazioniEtichette"
+                    )
+                }
+                sito_predefinito = (
+                    """CASE WHEN "Tipo_etichetta" = 'usa' """
+                    """THEN 'www.missbakerusa.com' """
+                    """ELSE 'www.bernardi.it' END"""
+                )
+                qr_predefinito = (
+                    """CASE WHEN "Tipo_etichetta" = 'usa' """
+                    """THEN 'https://www.missbakerusa.com/?serial_number={serial}' """
+                    """ELSE 'https://bernardi.it/?matricola={serial}' END"""
+                )
+                sito = (
+                    f"""COALESCE(NULLIF(TRIM("Sito_internet"), ''), """
+                    f"{sito_predefinito})"
+                    if "Sito_internet" in colonne
+                    else sito_predefinito
+                )
+                qr = (
+                    f"""COALESCE(NULLIF(TRIM("Url_qrcode"), ''), """
+                    f"{qr_predefinito})"
+                    if "Url_qrcode" in colonne
+                    else qr_predefinito
+                )
+                profili_presenti = db.session.execute(
+                    text('SELECT COUNT(*) FROM "ProfiliEtichetta"')
+                ).scalar_one()
+                if profili_presenti == 0:
                     db.session.execute(
                         text(
-                            f'ALTER TABLE "AssociazioniEtichette" '
-                            f'ADD COLUMN "{nome}" {tipo}'
+                            'INSERT INTO "ProfiliEtichetta" '
+                            '("Codice_articolo", "Tipo_etichetta", '
+                            '"Sito_internet", "Url_qrcode") '
+                            f'SELECT "Codice_articolo", "Tipo_etichetta", '
+                            f"{sito}, {qr} FROM \"AssociazioniEtichette\""
+                        )
+                    )
+                if "AssociazioniEtichetteLegacy" not in tabelle:
+                    db.session.execute(
+                        text(
+                            'ALTER TABLE "AssociazioniEtichette" '
+                            'RENAME TO "AssociazioniEtichetteLegacy"'
                         )
                     )
             db.session.commit()

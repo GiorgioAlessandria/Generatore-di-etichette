@@ -63,30 +63,6 @@
                 <input class="form-control" id="peso" name="peso" required
                     value="{{ articolo_modifica.Peso if articolo_modifica else '' }}">
             </div>
-            <div class="col-md-4">
-                <label class="form-label" for="tipo_etichetta">Tipologia etichetta</label>
-                <select class="form-select" id="tipo_etichetta" name="tipo_etichetta" required>
-                    {% for tipo in tipi_etichetta %}
-                    <option value="{{ tipo }}" {% if tipo == tipo_etichetta_selezionato %}selected{% endif %}>
-                        {% if tipo == 'standard' %}Standard{% elif tipo == 'usa' %}USA / ProBake{% else %}{{ tipo }}{% endif %}
-                    </option>
-                    {% endfor %}
-                </select>
-                <div class="form-text">Standard usa il layout principale; le altre scelte creano l'associazione dedicata.</div>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="sito_internet">Sito stampato</label>
-                <input class="form-control" id="sito_internet" name="sito_internet"
-                    value="{{ sito_internet_selezionato }}"
-                    placeholder="Vuoto = predefinito della variante">
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="url_qrcode">URL QR code</label>
-                <input class="form-control" id="url_qrcode" name="url_qrcode"
-                    value="{{ url_qrcode_selezionato }}"
-                    placeholder="https://bernardi.it/?matricola={serial}">
-                <div class="form-text">Usa <code>{serial}</code> per inserire la matricola.</div>
-            </div>
             <div class="col-12">
                 <button class="btn btn-primary" type="submit">
                     {{ 'Salva modifiche' if articolo_modifica else 'Crea anagrafica' }}
@@ -107,15 +83,13 @@
                         <th>Fase</th>
                         <th>Hz</th>
                         <th>Peso</th>
-                        <th>Etichetta</th>
-                        <th>Sito</th>
-                        <th>URL QR</th>
+                        <th>Profili etichetta</th>
                         <th></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for articolo in articoli_elenco %}
-                    {% set configurazione = associazioni_per_articolo[articolo.Codice_articolo] %}
+                    {% set profili = associazioni_per_articolo.get(articolo.Codice_articolo, []) %}
                     <tr>
                         <td>{{ articolo.Codice_articolo }}</td>
                         <td>{{ articolo.Descrizione }}</td>
@@ -125,16 +99,24 @@
                         <td>{{ articolo.Fase }}</td>
                         <td>{{ articolo.Frequenza }}</td>
                         <td>{{ articolo.Peso }}</td>
-                        <td>{{ configurazione.tipo_etichetta }}</td>
-                        <td>{{ configurazione.sito_internet }}</td>
-                        <td><code>{{ configurazione.url_qrcode }}</code></td>
+                        <td>
+                            {% for profilo in profili %}
+                            <span class="badge text-bg-secondary">
+                                {{ profilo.Sito_internet }} · {{ profilo.Tipo_etichetta }}
+                            </span>
+                            {% else %}
+                            <span class="text-muted">Predefinito standard</span>
+                            {% endfor %}
+                        </td>
                         <td class="text-end">
                             <a class="btn btn-sm btn-outline-primary"
                                 href="{{ url_for('gestione_anagrafiche', codice=articolo.Codice_articolo) }}">Modifica</a>
+                            <a class="btn btn-sm btn-outline-secondary"
+                                href="{{ url_for('gestione_associazioni_etichette', codice=articolo.Codice_articolo) }}">Profili</a>
                         </td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="12">Nessuna anagrafica presente.</td></tr>
+                    <tr><td colspan="10">Nessuna anagrafica presente.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

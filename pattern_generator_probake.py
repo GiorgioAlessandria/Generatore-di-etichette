@@ -75,6 +75,7 @@ def compose_label(
     logo_full_path: str,
     raee_path: str,
     probake_path: str,
+    description: str = "",
 ) -> Image.Image:
 
     w_px = mm_to_px(size_mm[0], dpi)
@@ -102,14 +103,14 @@ def compose_label(
 
     # font
     font_big = load_font(font_path, size=max(22, int(h_px * 0.06)))
-    font_med = load_font(font_path, size=max(20, int(h_px * 0.065)))
-    font_small = load_font(font_path, size=max(18, int(h_px * 0.052)))
+    font_med = load_font(font_path, size=max(20, int(h_px * 0.055)))
+    font_small = load_font(font_path, size=max(18, int(h_px * 0.045)))
     font_tiny = load_font(font_path, size=max(16, int(h_px * 0.052)))
 
     # titoli colonna (riga/colonna stile tabella semplice)
-    x = mm_to_px(32, dpi)
+    x = mm_to_px(35, dpi)
 
-    line_gap = int(font_small.size * 0.4)
+    line_gap = int(font_small.size * 0.35)
     cell_h = font_med.size + line_gap + 6
     table_rows = 6
     table_bottom = h_px - m
@@ -130,23 +131,67 @@ def compose_label(
         d.text((content_x1 - pad - tw, y + 6), value, font=font_med, fill=0)
         y += cell_h
 
-    d.rectangle([x, y, content_x1, y + cell_h], outline=0, width=1)
+    def split_row(
+        left_label: str,
+        left_value: str,
+        right_label: str,
+        right_value: str,
+    ):
+        nonlocal y
+        middle = (x + content_x1) // 2
+        d.rectangle([x, y, content_x1, y + cell_h], outline=1, width=2)
+        d.line((middle, y, middle, y + cell_h), fill=0, width=2)
+        for cell_x0, cell_x1, label, value in (
+            (x, middle, left_label, left_value),
+            (middle, content_x1, right_label, right_value),
+        ):
+            d.text((cell_x0 + 4, y + 10), label, font=font_small, fill=0)
+            value_width = d.textbbox((0, 0), value, font=font_med)[2]
+            d.text(
+                (cell_x1 - 4 - value_width, y + 6),
+                value,
+                font=font_med,
+                fill=0,
+            )
+        y += cell_h
 
-    d.text((x + 5, y + 9), "Serial num.", font=font_small, fill=0)
-    serial_width = d.textbbox((0, 0), serial, font=font_big)[2]
+    description = str(description or model)
+    description_font = font_big
+    description_box = d.textbbox((0, 0), description, font=description_font)
+    description_width = description_box[2] - description_box[0]
+    max_description_width = content_x1 - x - 12
+    if description_width > max_description_width:
+        description_font = load_font(
+            font_path,
+            size=max(
+                14,
+                int(
+                    description_font.size
+                    * max_description_width
+                    / description_width
+                ),
+            ),
+        )
+        description_box = d.textbbox((0, 0), description, font=description_font)
+        description_width = description_box[2] - description_box[0]
+    description_height = description_box[3] - description_box[1]
+    d.rectangle([x, y, content_x1, y + cell_h], outline=0, width=1)
     d.text(
-        (content_x1 - 6 - serial_width, y + font_small.size - 20),
-        serial,
-        font=font_big,
-        fill=10,
+        (
+            x + (content_x1 - x - description_width) // 2,
+            y + (cell_h - description_height) // 2 - description_box[1],
+        ),
+        description,
+        font=description_font,
+        fill=0,
     )
     y += cell_h
 
     row("Model", model)
-    row("Year", str(year))
-    row("Voltage - Current", f"{voltage}V  -  {current}A")
-    row("Power - Phases", f"{power_w}W  -  {phases}")
-    row("Freq - Weight", f"{freq}Hz - {weight_lb}lbs")
+    split_row("Year", str(year), "Serial", str(serial))
+    split_row("Voltage", f"{voltage}V", "Current", f"{current}A")
+    split_row("Power", f"{power_w}W", "Phases", str(phases))
+    split_row("Freq", f"{freq}Hz", "Weight", f"{weight_lb}lbs")
 
     ce_target_height = math.ceil(5 * dpi / 25.4)
     moca_target_height = math.ceil(5.5 * dpi / 25.4)
@@ -299,7 +344,8 @@ def compose_label(
 
     # Footer subito sotto il logo Bernardi.
     footer = address
-    footer_x = x_pos_logo
+    footer_width = d.textbbox((0, 0), footer, font=font_tiny)[2]
+    footer_x = x_pos_logo + (logo_width - footer_width) // 2
     footer_y = y_pos_logo + logo_int_height + 2
     d.text((footer_x, footer_y), footer, font=font_tiny, fill=0)
     return img
@@ -329,6 +375,7 @@ def label_generator_probake(
     logo_full_path,
     raee_path,
     probake_path,
+    description="",
 ) -> Image.Image:
     return compose_label(
         serial=serial,
@@ -355,6 +402,7 @@ def label_generator_probake(
         logo_full_path=logo_full_path,
         raee_path=raee_path,
         probake_path=probake_path,
+        description=description,
     )
 
 
@@ -386,6 +434,7 @@ if __name__ == "__main__":
         logo_full_path=str(static_dir / "logo bernardi intero.png"),
         raee_path=str(static_dir / "Raee_certificazione.svg"),
         probake_path=str(static_dir / "logo_probake.png"),
+        description="Impastatrice planetaria",
     )
 
     output_path = base_dir / "preview_usa.png"

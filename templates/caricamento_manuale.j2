@@ -32,7 +32,19 @@
                             class="form-label" for="modello"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Modello macchina</label><input
                             class="form-control" type="text" name="modello" required=""
-                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;">
+                        <label class="form-label" for="associazione_id"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Profilo etichetta</label>
+                        <select class="form-select" name="associazione_id" id="associazione_id"
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;">
+                            <option value="">Automatico se il modello ha un solo profilo</option>
+                            {% for profilo in associazioni %}
+                            <option value="{{ profilo.id }}">
+                                {{ profilo.Codice_articolo }} — {{ profilo.Sito_internet }} · {{ profilo.Tipo_etichetta }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <label
                             class="form-label" for="anno"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Anno di
                             costruzione</label><input class="form-control" type="text" required="" name="anno"

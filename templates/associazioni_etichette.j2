@@ -10,7 +10,8 @@
 
 <body>
     <main class="container py-3">
-        <h1>Associazioni etichette dedicate</h1>
+        <h1>Profili etichetta per modello</h1>
+        <p>Ogni modello può avere più profili, per esempio Bernardi e uno o più rivenditori.</p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
@@ -18,13 +19,19 @@
         {% endfor %}
         {% endwith %}
 
-        <form method="post" class="row g-3 align-items-end my-3">
+        <form method="post" class="row g-3 align-items-end my-3" id="profilo-form">
             <input type="hidden" name="azione" value="salva">
+            {% if profilo_modifica %}
+            <input type="hidden" name="associazione_id" value="{{ profilo_modifica.id }}">
+            <input type="hidden" name="codice_articolo" value="{{ profilo_modifica.Codice_articolo }}">
+            {% endif %}
             <div class="col-md-5">
                 <label class="form-label" for="codice_articolo">Articolo</label>
-                <select class="form-select" id="codice_articolo" name="codice_articolo" required>
+                <select class="form-select" id="codice_articolo"
+                    {% if not profilo_modifica %}name="codice_articolo"{% else %}disabled{% endif %} required>
                     {% for articolo in articoli %}
-                    <option value="{{ articolo.Codice_articolo }}">
+                    <option value="{{ articolo.Codice_articolo }}"
+                        {% if articolo.Codice_articolo == codice_selezionato %}selected{% endif %}>
                         {{ articolo.Codice_articolo }} - {{ articolo.Descrizione }}
                     </option>
                     {% endfor %}
@@ -34,27 +41,38 @@
                 <label class="form-label" for="tipo_etichetta">Variante</label>
                 <select class="form-select" id="tipo_etichetta" name="tipo_etichetta" required>
                     {% for variante in varianti %}
-                    <option value="{{ variante }}">{{ variante }}</option>
+                    <option value="{{ variante }}"
+                        {% if profilo_modifica and profilo_modifica.Tipo_etichetta == variante %}selected{% endif %}>
+                        {{ variante }}
+                    </option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-4">
                 <label class="form-label" for="sito_internet">Sito stampato</label>
                 <input class="form-control" id="sito_internet" name="sito_internet"
+                    value="{{ profilo_modifica.Sito_internet if profilo_modifica else '' }}"
                     placeholder="Vuoto = predefinito della variante">
             </div>
             <div class="col-md-10">
                 <label class="form-label" for="url_qrcode">URL QR code</label>
                 <input class="form-control" id="url_qrcode" name="url_qrcode"
+                    value="{{ profilo_modifica.Url_qrcode if profilo_modifica else '' }}"
                     placeholder="Es. https://bernardi.it/?matricola={serial}">
                 <div class="form-text">Usa <code>{serial}</code> nel punto in cui inserire la matricola.</div>
             </div>
             <div class="col-md-2">
-                <button class="btn btn-primary w-100" type="submit">Salva</button>
+                <button class="btn btn-primary w-100" type="submit">
+                    {{ 'Salva modifiche' if profilo_modifica else 'Salva' }}
+                </button>
+                {% if profilo_modifica %}
+                <a class="btn btn-outline-secondary w-100 mt-2"
+                    href="{{ url_for('gestione_associazioni_etichette') }}">Annulla</a>
+                {% endif %}
             </div>
         </form>
 
-        <h2 class="mt-4">Associazioni attive</h2>
+        <h2 class="mt-4">Profili attivi</h2>
         {% if associazioni %}
         <div class="table-responsive">
             <table class="table table-striped align-middle">
@@ -83,11 +101,17 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
-                            <form method="post">
-                                <input type="hidden" name="azione" value="elimina">
-                                <input type="hidden" name="codice_articolo" value="{{ associazione.Codice_articolo }}">
-                                <button class="btn btn-danger btn-sm" type="submit">Rimuovi</button>
-                            </form>
+                            <div class="d-flex justify-content-end gap-2">
+                                <a class="btn btn-outline-primary btn-sm"
+                                    href="{{ url_for('gestione_associazioni_etichette', modifica=associazione.id) }}#profilo-form">
+                                    Modifica
+                                </a>
+                                <form method="post" class="m-0">
+                                    <input type="hidden" name="azione" value="elimina">
+                                    <input type="hidden" name="associazione_id" value="{{ associazione.id }}">
+                                    <button class="btn btn-danger btn-sm" type="submit">Rimuovi</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}

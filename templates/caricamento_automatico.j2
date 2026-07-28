@@ -22,15 +22,54 @@
         <div class="container ms-2" style="width: auto;height: auto;">
             <div class="row" style="width: auto;height: auto;">
                 <div class="col-md-12 ps-3">
-                    <p class="ms-3 me-3 mt-5 mb-0" style="font-size: 25px;">Creazione automatica: seleziona il pdf e
+                    {% if modelli_ambigui %}
+                    <p class="ms-3 me-3 mt-5 mb-0" style="font-size: 25px;">
+                        Seleziona la tipologia di etichetta
+                    </p>
+                    <form class="text-start ms-5 me-4 mt-2 mb-2" action="/upload" method="post">
+                        <input type="hidden" name="upload_token" value="{{ upload_token }}">
+                        <div class="alert alert-info mt-3" role="alert">
+                            Il PDF contiene modelli con più profili. Scegli un solo profilo per ciascun modello:
+                            la scelta verrà applicata a tutte le sue etichette.
+                        </div>
+                        <fieldset class="border rounded p-3 mt-2">
+                            {% for codice, profili in modelli_ambigui.items() %}
+                            <div class="mb-3">
+                                <label class="form-label fw-bold" for="profilo-{{ codice }}">
+                                    Modello {{ codice }}
+                                </label>
+                                <select class="form-select" id="profilo-{{ codice }}"
+                                    name="profilo_{{ codice }}" required>
+                                    <option value="" selected disabled>Seleziona il profilo</option>
+                                    {% for profilo in profili %}
+                                    <option value="{{ profilo.id }}">
+                                        {{ profilo.Sito_internet }} · {{ profilo.Tipo_etichetta }}
+                                        · QR: {{ profilo.Url_qrcode }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            {% endfor %}
+                        </fieldset>
+                        <div class="d-flex flex-row align-items-center mt-2">
+                            <button class="btn btn-lg btn-primary me-2" type="submit">Genera</button>
+                            <button class="btn btn-lg btn-outline-secondary" type="submit" name="azione"
+                                value="annulla" formnovalidate>Annulla</button>
+                        </div>
+                    </form>
+                    {% else %}
+                    <p class="ms-3 me-3 mt-5 mb-0" style="font-size: 25px;">Creazione automatica: seleziona il PDF e
                         genera il file</p>
-                    <form
-                        class="text-center d-flex flex-row justify-content-start align-items-start ms-5 me-4 mt-0 mb-2 visible"
-                        action="/upload" method="post" enctype="multipart/form-data"><input
-                            class="focus-ring form-control form-control-lg m-1" type="file" name="ODP" required=""
-                            style="width: auto;height: auto;" value="prova"><input
-                            class="btn btn-lg btn-primary ms-1 me-2 mt-2 mb-2" type="submit"
-                            style="width: auto;height: auto;"></form>
+                    <form class="text-start ms-5 me-4 mt-2 mb-2"
+                        action="/upload" method="post" enctype="multipart/form-data">
+                        <div class="d-flex flex-row align-items-start">
+                            <input class="focus-ring form-control form-control-lg m-1" type="file" name="ODP"
+                                accept="application/pdf,.pdf" required style="width: auto;height: auto;">
+                            <input class="btn btn-lg btn-primary ms-1 me-2 mt-2 mb-2" type="submit" value="Genera"
+                                style="width: auto;height: auto;">
+                        </div>
+                    </form>
+                    {% endif %}
                 </div>
                 <div class="col-md-12 ps-3">
                     <p class="ms-3 me-3 mt-4 mb-0" style="font-size: 25px;">Creazione manuale: premi il tasto qui sotto

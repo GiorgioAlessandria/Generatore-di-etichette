@@ -25,11 +25,17 @@ GENERATORI_ETICHETTE = {
 }
 ```
 
-Ogni articolo associa il layout, il sito stampato e l'URL del QR code. Un articolo senza configurazione usa i valori predefiniti del layout `standard`. Nell'URL QR si può usare `{serial}` come segnaposto della matricola, per esempio `https://bernardi.it/?matricola={serial}`.
+Ogni articolo può avere più profili etichetta. Ciascun profilo associa layout, sito stampato e URL del QR code, per esempio un profilo Bernardi e uno per ogni rivenditore. Un articolo senza profili usa i valori predefiniti del layout `standard`. Nell'URL QR si può usare `{serial}` come segnaposto della matricola, per esempio `https://bernardi.it/?matricola={serial}`.
+
+Nel layout ProBake la descrizione dell'anagrafica è centrata nella prima riga e il modello occupa la seconda. Dalla terza riga la tabella è divisa in due celle: anno/matricola, voltaggio/corrente, potenza/fasi e frequenza/peso. La tabella più stretta lascia maggiore spazio al logo ProBake.
 
 ## Anagrafiche articoli
 
-La pagina `Anagrafiche articoli` permette di creare nuovi codici e modificare quelli esistenti. Dalla stessa pagina si scelgono layout, sito stampato e URL QR. Il codice viene normalizzato in maiuscolo e, durante la modifica, resta bloccato per non interrompere le associazioni già configurate.
+La pagina `Anagrafiche articoli` permette di creare nuovi codici e modificare quelli esistenti. I profili si aggiungono dalla pagina `Associazioni etichette`; più righe possono usare lo stesso codice articolo. Il codice viene normalizzato in maiuscolo e, durante la modifica, resta bloccato per non interrompere le associazioni già configurate.
+
+Nella sezione `Profili attivi`, il pulsante `Modifica` carica variante, sito e URL QR nel modulo superiore. Il modello resta bloccato e il salvataggio aggiorna il profilo esistente.
+
+In generazione manuale si sceglie un profilo dall'elenco. In generazione automatica il sistema analizza prima il PDF: i modelli con zero o un solo profilo vengono gestiti automaticamente, mentre per ciascun modello con più profili viene richiesta una sola scelta. Il profilo scelto viene applicato a tutte le etichette di quel modello presenti nel PDF; gli altri modelli non richiedono intervento.
 
 ## Installazione
 
@@ -54,7 +60,7 @@ Per la distribuzione IIS, verificare invece tutti i percorsi in `instance/config
 .\.venv\Scripts\python.exe -m unittest -v
 ```
 
-Il test controlla il fallback, la selezione ProBake, gli errori di configurazione e la dimensione fisica 80 x 50 mm del PDF.
+Il test controlla il fallback, la selezione ProBake, gli errori di configurazione, la dimensione fisica 80 x 50 mm del PDF e il flusso automatico con modelli a profilo unico o multiplo.
 
 ## Distribuzione IIS
 
@@ -63,4 +69,4 @@ Il test controlla il fallback, la selezione ProBake, gli errori di configurazion
 3. Ricreare o aggiornare `.venv` tramite `requirements.txt`.
 4. Riciclare l'application pool IIS.
 
-La tabella `AssociazioniEtichette` viene aggiornata automaticamente all'avvio con le colonne `Sito_internet` e `Url_qrcode`, senza cancellare le associazioni esistenti.
+All'avvio le vecchie associazioni vengono copiate nella tabella uno-a-molti `ProfiliEtichetta`; la tabella precedente viene conservata come `AssociazioniEtichetteLegacy`.

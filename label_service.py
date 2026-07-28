@@ -29,6 +29,10 @@ class VarianteEtichettaNonDisponibile(ValueError):
     pass
 
 
+class AssociazioneEtichettaAmbigua(ValueError):
+    pass
+
+
 def normalizza_codice_articolo(codice) -> str:
     return str(codice or "").strip().upper()
 
@@ -45,9 +49,29 @@ def associazione_predefinita(tipo_etichetta: str) -> dict[str, str]:
     ).copy()
 
 
-def configurazione_etichetta(codice_articolo: str):
+def configurazione_etichetta(codice_articolo: str, associazione_id=None):
     codice = normalizza_codice_articolo(codice_articolo)
-    associazione = db.session.get(associazioni_etichette, codice)
+    if associazione_id not in (None, ""):
+        try:
+            associazione_id = int(associazione_id)
+        except (TypeError, ValueError) as errore:
+            raise ValueError("Profilo etichetta non valido.") from errore
+        associazione = db.session.get(associazioni_etichette, associazione_id)
+        if associazione is None or associazione.Codice_articolo != codice:
+            raise ValueError(
+                f"Il profilo selezionato non appartiene al modello {codice}."
+            )
+    else:
+        associazioni = (
+            associazioni_etichette.query.filter_by(Codice_articolo=codice)
+            .order_by(associazioni_etichette.id)
+            .all()
+        )
+        if len(associazioni) > 1:
+            raise AssociazioneEtichettaAmbigua(
+                f"Il modello {codice} ha più profili: seleziona il sito da usare."
+            )
+        associazione = associazioni[0] if associazioni else None
     tipo = (
         associazione.Tipo_etichetta
         if associazione is not None
@@ -75,13 +99,19 @@ def configurazione_etichetta(codice_articolo: str):
     return generatore, sito_internet, url_qrcode
 
 
-def scegli_generatore_etichetta(codice_articolo: str):
-    return configurazione_etichetta(codice_articolo)[0]
+def scegli_generatore_etichetta(codice_articolo: str, associazione_id=None):
+    return configurazione_etichetta(codice_articolo, associazione_id)[0]
 
 
-def genera_etichetta(dati: dict, config: dict, size_mm: list[str], dpi: int):
+def genera_etichetta(
+    dati: dict,
+    config: dict,
+    size_mm: list[str],
+    dpi: int,
+    associazione_id=None,
+):
     generatore, sito_internet, url_qrcode = configurazione_etichetta(
-        dati["modello"]
+        dati["modello"], associazione_id
     )
     argomenti = {
         "serial": dati["matricola"],
@@ -111,6 +141,7 @@ def genera_etichetta(dati: dict, config: dict, size_mm: list[str], dpi: int):
         return generatore(
             weight_lb=dati["peso"],
             probake_path=config["PROBAKE_PATH"],
+            description=dati.get("descrizione") or dati["modello"],
             **argomenti,
         )
 

@@ -29,20 +29,21 @@ class parametri(db.Model):
 
 
 class associazioni_etichette(db.Model):
-    __tablename__ = "AssociazioniEtichette"
+    __tablename__ = "ProfiliEtichetta"
 
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     Codice_articolo = db.Column(
         db.String(255),
         db.ForeignKey("Articoli.Codice_articolo"),
-        primary_key=True,
+        index=True,
         nullable=False,
     )
     Tipo_etichetta = db.Column(db.String(100), nullable=False)
-    Sito_internet = db.Column(db.String(255), nullable=True)
-    Url_qrcode = db.Column(db.String(500), nullable=True)
+    Sito_internet = db.Column(db.String(255), nullable=False)
+    Url_qrcode = db.Column(db.String(500), nullable=False)
 
     def __repr__(self) -> str:
         return (
-            f"{self.Codice_articolo},{self.Tipo_etichetta},"
+            f"{self.id},{self.Codice_articolo},{self.Tipo_etichetta},"
             f"{self.Sito_internet},{self.Url_qrcode}"
         )
