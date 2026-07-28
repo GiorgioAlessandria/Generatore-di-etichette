@@ -12,10 +12,10 @@ from label_service import (
     GENERATORI_ETICHETTE,
     TIPO_ETICHETTA_STANDARD,
     VarianteEtichettaNonDisponibile,
+    associazione_predefinita,
     etichette_in_pdf,
     genera_etichetta,
     normalizza_codice_articolo,
-    varianti_etichette_disponibili,
 )
 from models import articoli, associazioni_etichette, parametri
 from pdf_reader import ARTICLE_RE, reader
@@ -36,6 +36,24 @@ def impostazioni_etichetta() -> tuple[list[str], int]:
         raise ValueError("Il parametro DPI_DEFAULT deve essere maggiore di zero.")
 
     return dimensioni, dpi
+
+
+def associazione_da_form(tipo_etichetta: str) -> dict[str, str]:
+    predefinita = associazione_predefinita(tipo_etichetta)
+    sito_internet = (
+        str(request.form.get("sito_internet") or "").strip()
+        or predefinita["sito_internet"]
+    )
+    url_qrcode = (
+        str(request.form.get("url_qrcode") or "").strip()
+        or predefinita["url_qrcode"]
+    )
+    if not re.match(r"https?://", url_qrcode, re.IGNORECASE):
+        url_qrcode = f"https://{url_qrcode}"
+    return {
+        "sito_internet": sito_internet,
+        "url_qrcode": url_qrcode,
+    }
 
 
 def elenco_articoli_db() -> list[str]:
@@ -222,18 +240,26 @@ def register_routes(app, db):
                         flash(f"Associazione per {codice} eliminata.", "success")
                 elif azione == "salva":
                     tipo = str(request.form.get("tipo_etichetta") or "").strip()
+                    configurazione = associazione_da_form(tipo)
                     if db.session.get(articoli, codice) is None:
                         flash(f"Articolo {codice} non presente in anagrafica.", "danger")
-                    elif tipo not in varianti_etichette_disponibili():
+                    elif tipo not in GENERATORI_ETICHETTE:
                         flash("Variante etichetta non disponibile.", "danger")
                     else:
                         if associazione is None:
                             associazione = associazioni_etichette(
-                                Codice_articolo=codice, Tipo_etichetta=tipo
+                                Codice_articolo=codice,
+                                Tipo_etichetta=tipo,
+                                Sito_internet=configurazione["sito_internet"],
+                                Url_qrcode=configurazione["url_qrcode"],
                             )
                             db.session.add(associazione)
                         else:
                             associazione.Tipo_etichetta = tipo
+                            associazione.Sito_internet = configurazione[
+                                "sito_internet"
+                            ]
+                            associazione.Url_qrcode = configurazione["url_qrcode"]
                         db.session.commit()
                         flash(f"Associazione {codice} → {tipo} salvata.", "success")
                 else:
@@ -251,7 +277,7 @@ def register_routes(app, db):
             associazioni=associazioni_etichette.query.order_by(
                 associazioni_etichette.Codice_articolo
             ).all(),
-            varianti=varianti_etichette_disponibili(),
+            varianti=sorted(GENERATORI_ETICHETTE),
             varianti_registrate=set(GENERATORI_ETICHETTE),
         )
 
@@ -262,6 +288,7 @@ def register_routes(app, db):
             tipo_etichetta = str(
                 request.form.get("tipo_etichetta") or TIPO_ETICHETTA_STANDARD
             ).strip()
+            configurazione = associazione_da_form(tipo_etichetta)
             valori = {
                 "Descrizione": str(request.form.get("descrizione") or "").strip(),
                 "Voltaggio": str(request.form.get("voltaggio") or "").strip(),
@@ -293,18 +320,19 @@ def register_routes(app, db):
                         setattr(articolo, campo, valore)
 
                 associazione = db.session.get(associazioni_etichette, codice)
-                if tipo_etichetta == TIPO_ETICHETTA_STANDARD:
-                    if associazione is not None:
-                        db.session.delete(associazione)
-                elif associazione is None:
+                if associazione is None:
                     db.session.add(
                         associazioni_etichette(
                             Codice_articolo=codice,
                             Tipo_etichetta=tipo_etichetta,
+                            Sito_internet=configurazione["sito_internet"],
+                            Url_qrcode=configurazione["url_qrcode"],
                         )
                     )
                 else:
                     associazione.Tipo_etichetta = tipo_etichetta
+                    associazione.Sito_internet = configurazione["sito_internet"]
+                    associazione.Url_qrcode = configurazione["url_qrcode"]
 
                 db.session.commit()
                 operazione = "creata" if nuovo else "aggiornata"
@@ -320,20 +348,58 @@ def register_routes(app, db):
             if codice_selezionato
             else None
         )
-        associazioni_per_articolo = {
-            associazione.Codice_articolo: associazione.Tipo_etichetta
+        articoli_elenco = articoli.query.order_by(articoli.Codice_articolo).all()
+        associazioni_salvate = {
+            associazione.Codice_articolo: associazione
             for associazione in associazioni_etichette.query.all()
         }
-        tipo_etichetta_selezionato = associazioni_per_articolo.get(
-            codice_selezionato, TIPO_ETICHETTA_STANDARD
+        associazioni_per_articolo = {}
+        for articolo in articoli_elenco:
+            associazione = associazioni_salvate.get(articolo.Codice_articolo)
+            tipo = (
+                associazione.Tipo_etichetta
+                if associazione is not None
+                else TIPO_ETICHETTA_STANDARD
+            )
+            predefinita = associazione_predefinita(tipo)
+            associazioni_per_articolo[articolo.Codice_articolo] = {
+                "tipo_etichetta": tipo,
+                "sito_internet": (
+                    associazione.Sito_internet
+                    if associazione is not None and associazione.Sito_internet
+                    else predefinita["sito_internet"]
+                ),
+                "url_qrcode": (
+                    associazione.Url_qrcode
+                    if associazione is not None and associazione.Url_qrcode
+                    else predefinita["url_qrcode"]
+                ),
+            }
+        configurazione_selezionata = associazioni_per_articolo.get(
+            codice_selezionato
+        )
+        tipo_etichetta_selezionato = (
+            configurazione_selezionata["tipo_etichetta"]
+            if configurazione_selezionata
+            else TIPO_ETICHETTA_STANDARD
         )
         return render_template(
             "anagrafiche.j2",
             articolo_modifica=articolo_modifica,
-            articoli_elenco=articoli.query.order_by(articoli.Codice_articolo).all(),
+            articoli_elenco=articoli_elenco,
             associazioni_per_articolo=associazioni_per_articolo,
             tipi_etichetta=sorted(GENERATORI_ETICHETTE),
             tipo_etichetta_selezionato=tipo_etichetta_selezionato,
+            sito_internet_selezionato=(
+                configurazione_selezionata["sito_internet"]
+                if configurazione_selezionata
+                else ""
+            ),
+            url_qrcode_selezionato=(
+                configurazione_selezionata["url_qrcode"]
+                if configurazione_selezionata
+                else ""
+            ),
         )
 
     @app.route("/parametrization", methods=["GET", "POST"])

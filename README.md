@@ -25,11 +25,11 @@ GENERATORI_ETICHETTE = {
 }
 ```
 
-Un articolo associato a `usa` usa il layout ProBake. Un articolo senza associazione usa sempre `standard`. La stessa regola vale per generazione automatica e manuale.
+Ogni articolo associa il layout, il sito stampato e l'URL del QR code. Un articolo senza configurazione usa i valori predefiniti del layout `standard`. Nell'URL QR si può usare `{serial}` come segnaposto della matricola, per esempio `https://bernardi.it/?matricola={serial}`.
 
 ## Anagrafiche articoli
 
-La pagina `Anagrafiche articoli` permette di creare nuovi codici e modificare quelli esistenti. Il nome dell'anagrafica si modifica nel campo `Nome / descrizione`. Dalla stessa pagina si sceglie anche il layout: `Standard` usa il fallback principale, mentre `USA / ProBake` crea l'associazione dedicata. Il codice viene normalizzato in maiuscolo e, durante la modifica, resta bloccato per non interrompere le associazioni già configurate.
+La pagina `Anagrafiche articoli` permette di creare nuovi codici e modificare quelli esistenti. Dalla stessa pagina si scelgono layout, sito stampato e URL QR. Il codice viene normalizzato in maiuscolo e, durante la modifica, resta bloccato per non interrompere le associazioni già configurate.
 
 ## Installazione
 
@@ -63,4 +63,4 @@ Il test controlla il fallback, la selezione ProBake, gli errori di configurazion
 3. Ricreare o aggiornare `.venv` tramite `requirements.txt`.
 4. Riciclare l'application pool IIS.
 
-La tabella `AssociazioniEtichette` viene creata automaticamente all'avvio senza cancellare le tabelle esistenti.
+La tabella `AssociazioniEtichette` viene aggiornata automaticamente all'avvio con le colonne `Sito_internet` e `Url_qrcode`, senza cancellare le associazioni esistenti.

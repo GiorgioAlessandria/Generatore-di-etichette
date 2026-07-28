@@ -13,6 +13,17 @@ GENERATORI_ETICHETTE = {
     "usa": label_generator_probake,
 }
 
+ASSOCIAZIONI_PREDEFINITE = {
+    TIPO_ETICHETTA_STANDARD: {
+        "sito_internet": "www.bernardi.it",
+        "url_qrcode": "https://bernardi.it/?matricola={serial}",
+    },
+    "usa": {
+        "sito_internet": "www.missbakerusa.com",
+        "url_qrcode": "https://www.missbakerusa.com/?serial_number={serial}",
+    },
+}
+
 
 class VarianteEtichettaNonDisponibile(ValueError):
     pass
@@ -28,25 +39,50 @@ def varianti_etichette_disponibili() -> list[str]:
     )
 
 
-def scegli_generatore_etichetta(codice_articolo: str):
+def associazione_predefinita(tipo_etichetta: str) -> dict[str, str]:
+    return ASSOCIAZIONI_PREDEFINITE.get(
+        tipo_etichetta, ASSOCIAZIONI_PREDEFINITE[TIPO_ETICHETTA_STANDARD]
+    ).copy()
+
+
+def configurazione_etichetta(codice_articolo: str):
     codice = normalizza_codice_articolo(codice_articolo)
     associazione = db.session.get(associazioni_etichette, codice)
+    tipo = (
+        associazione.Tipo_etichetta
+        if associazione is not None
+        else TIPO_ETICHETTA_STANDARD
+    )
 
-    if associazione is None:
-        return GENERATORI_ETICHETTE[TIPO_ETICHETTA_STANDARD]
-
-    generatore = GENERATORI_ETICHETTE.get(associazione.Tipo_etichetta)
+    generatore = GENERATORI_ETICHETTE.get(tipo)
     if generatore is None:
         raise VarianteEtichettaNonDisponibile(
-            f"La variante '{associazione.Tipo_etichetta}' associata "
+            f"La variante '{tipo}' associata "
             f"all'articolo {codice} non è disponibile."
         )
 
-    return generatore
+    predefinita = associazione_predefinita(tipo)
+    sito_internet = (
+        associazione.Sito_internet
+        if associazione is not None and associazione.Sito_internet
+        else predefinita["sito_internet"]
+    )
+    url_qrcode = (
+        associazione.Url_qrcode
+        if associazione is not None and associazione.Url_qrcode
+        else predefinita["url_qrcode"]
+    )
+    return generatore, sito_internet, url_qrcode
+
+
+def scegli_generatore_etichetta(codice_articolo: str):
+    return configurazione_etichetta(codice_articolo)[0]
 
 
 def genera_etichetta(dati: dict, config: dict, size_mm: list[str], dpi: int):
-    generatore = scegli_generatore_etichetta(dati["modello"])
+    generatore, sito_internet, url_qrcode = configurazione_etichetta(
+        dati["modello"]
+    )
     argomenti = {
         "serial": dati["matricola"],
         "model": dati["modello"],
@@ -57,7 +93,8 @@ def genera_etichetta(dati: dict, config: dict, size_mm: list[str], dpi: int):
         "phases": dati["fasi"],
         "freq": dati["frequenza"],
         "manufacturer": "Bernardi srl",
-        "address": "www.bernardi.it",
+        "address": sito_internet,
+        "qr_url": url_qrcode,
         "priv_path": config["PRIV_KEY_PATH"],
         "size_label": size_mm,
         "dpi": int(dpi),

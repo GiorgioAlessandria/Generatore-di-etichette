@@ -105,6 +105,10 @@ def make_qr(data: str, size_px: int, logo_path) -> Image.Image:
     return qr_img
 
 
+def build_qr_payload(url_template: str, serial) -> str:
+    return str(url_template).replace("{serial}", str(serial))
+
+
 # -------------------------- pattern --------------------------
 
 
@@ -278,6 +282,7 @@ def compose_label(
     weight_kg: int,
     manufacturer: str,
     address: str,
+    qr_url: str,
     priv_path: str,
     size_mm: list[float],
     dpi: int,
@@ -319,13 +324,13 @@ def compose_label(
         pat = Image.blend(gu, g, alpha=0.52)
     else:
         pat = render_band_lissajous(seed_hex, pat_size, int(dpi))
-    payload = f"https://bernardi.it/?matricola={serial}"
+    payload = build_qr_payload(qr_url, serial)
     qr_side = mm_to_px(90, int(dpi))  # ~24mm
     qr_img = make_qr(payload, qr_side, logo_path)
     qr_size = 215
     qr_img = qr_img.resize((qr_size, qr_size), Image.LANCZOS)
     img.paste(pat, (pat_size[0] - 40, pat_size[1] - 15))
-    img.paste(qr_img, (-5, h_px - m - qr_size))
+    img.paste(qr_img, (m, h_px - m - qr_size))
 
     # QR payload  (autosufficiente)
 
@@ -442,7 +447,7 @@ def compose_label(
     img.paste(logo_int_resized, (x_pos_logo, y_pos_logo), mask=logo_int_resized)
 
     # footer costruttore (testo verticale lungo bordo sinistro dell'area contenuti)
-    footer = f"{manufacturer} – {address}"
+    footer = address
     # stampiamo in basso a sinistra
     d.text((x, h_px - m - font_tiny.size - 2), footer, font=font_tiny, fill=0)
     return img
@@ -460,6 +465,7 @@ def label_generator(
     weight_kg,
     manufacturer,
     address,
+    qr_url,
     priv_path,
     size_label,
     dpi,
@@ -483,6 +489,7 @@ def label_generator(
         weight_kg=weight_kg,
         manufacturer=manufacturer,
         address=address,
+        qr_url=qr_url,
         priv_path=priv_path,
         size_mm=size_label,
         dpi=dpi,
@@ -514,6 +521,7 @@ if __name__ == "__main__":
         weight_kg=61.7,
         manufacturer="Bernardi srl",
         address="www.bernardi.it",
+        qr_url="https://bernardi.it/?matricola={serial}",
         priv_path=str(static_dir / "ed25519_private.pem"),
         size_label=[80, 50],
         dpi=250,

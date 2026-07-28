@@ -6,7 +6,7 @@ import matplotlib
 import pymupdf
 import qrcode.constants
 import qrcode
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 import io
 from pathlib import Path
 import math
@@ -16,6 +16,7 @@ import hashlib
 import base64
 import os
 from pattern_generator_lissajour import (
+    build_qr_payload,
     mm_to_px,
     load_font,
     make_qr,
@@ -61,6 +62,7 @@ def compose_label(
     weight_lb: int,
     manufacturer: str,
     address: str,
+    qr_url: str,
     priv_path: str,
     size_mm: list[float],
     dpi: int,
@@ -89,23 +91,23 @@ def compose_label(
     content_x1 = w_px - m - (pattern_w if pattern_side == "right" else 0)
 
     # dimensioni pattern x e y
-    payload = f"https://www.missbakerusa.com/?serial_number={serial}"
+    payload = build_qr_payload(qr_url, serial)
     qr_side = mm_to_px(10, int(dpi))  # ~24mm
     qr_img = make_qr(payload, qr_side, logo_path)
     qr_img = qr_img.resize((240, 240), Image.LANCZOS)
-    img.paste(qr_img, (-15, 0))
-    qr_bottom = qr_img.height
+    img.paste(qr_img, (m, m))
+    qr_bottom = m + qr_img.height
 
     # QR payload (autosufficiente)
 
     # font
     font_big = load_font(font_path, size=max(22, int(h_px * 0.06)))
     font_med = load_font(font_path, size=max(20, int(h_px * 0.065)))
-    font_small = load_font(font_path, size=max(18, int(h_px * 0.058)))
+    font_small = load_font(font_path, size=max(18, int(h_px * 0.052)))
     font_tiny = load_font(font_path, size=max(16, int(h_px * 0.052)))
 
     # titoli colonna (riga/colonna stile tabella semplice)
-    x = mm_to_px(28, dpi)
+    x = mm_to_px(32, dpi)
 
     line_gap = int(font_small.size * 0.4)
     cell_h = font_med.size + line_gap + 6
@@ -121,7 +123,7 @@ def compose_label(
         nonlocal y
         # etichetta a sinistra, valore a destra
         d.rectangle([x, y, content_x1, y + cell_h], outline=1, width=2)
-        pad = 6
+        pad = 4
         d.text((x + pad, y + 10), label_it_en, font=font_small, fill=0)
         # valore allineato a destra
         tw, th = d.textbbox((0, 0), value, font=font_med)[2:]
@@ -226,22 +228,13 @@ def compose_label(
     img.paste(logo_int_resized, (x_pos_logo, y_pos_logo), mask=logo_int_resized)
 
     probake_image = Image.open(probake_path).convert("RGBA")
-    probake_alpha = probake_image.getchannel("A").point(
-        lambda value: 255 if value >= 96 else 0
-    )
-    probake_gray = ImageOps.autocontrast(probake_image.convert("L"))
-    probake_icon = probake_gray.crop((0, 18, 52, probake_image.height))
-    probake_icon = probake_icon.point(lambda value: 255 if value < 150 else 0)
-    probake_alpha.paste(probake_icon, (0, 18))
-    probake_image = Image.new("RGBA", probake_image.size, (0, 0, 0, 0))
-    probake_image.putalpha(probake_alpha)
     probake_max_width = x - (2 * m)
     probake_top = qr_bottom + m
     probake_max_height = table_bottom - probake_top
 
-    caption_size = max(12, int(h_px * 0.035))
+    caption_size = max(16, int(h_px * 0.045))
     probake_caption = (
-        "Manufactured by Bernardi srl\nimported and distributed by ProBake"
+        "Manufactured by Bernardi srl\nimported and distributed\nby ProBake"
     )
     probake_font = load_font(font_path, size=caption_size)
     caption_box_probake = d.multiline_textbbox(
@@ -258,7 +251,8 @@ def compose_label(
     caption_height = caption_box_probake[3] - caption_box_probake[1]
 
     made_in_italy_caption = "Made in Italy"
-    made_in_italy_font = load_font(font_path, size=caption_size)
+    made_in_italy_size = max(18, int(h_px * 0.055))
+    made_in_italy_font = load_font(font_path, size=made_in_italy_size)
     caption_box_made_in_italy = d.textbbox(
         (0, 0), made_in_italy_caption, font=made_in_italy_font
     )
@@ -304,7 +298,7 @@ def compose_label(
     img.paste(probake_image, (probake_x, probake_y), mask=probake_image)
 
     # Footer subito sotto il logo Bernardi.
-    footer = f"{manufacturer} – {address}"
+    footer = address
     footer_x = x_pos_logo
     footer_y = y_pos_logo + logo_int_height + 2
     d.text((footer_x, footer_y), footer, font=font_tiny, fill=0)
@@ -323,6 +317,7 @@ def label_generator_probake(
     weight_lb,
     manufacturer,
     address,
+    qr_url,
     priv_path,
     size_label,
     dpi,
@@ -347,6 +342,7 @@ def label_generator_probake(
         weight_lb=weight_lb,
         manufacturer=manufacturer,
         address=address,
+        qr_url=qr_url,
         priv_path=priv_path,
         size_mm=size_label,
         dpi=dpi,
@@ -378,6 +374,7 @@ if __name__ == "__main__":
         weight_lb=61.7,
         manufacturer="Bernardi srl",
         address="www.missbakerusa.com",
+        qr_url="https://www.missbakerusa.com/?serial_number={serial}",
         priv_path=str(static_dir / "ed25519_private.pem"),
         size_label=[80, 50],
         dpi=250,

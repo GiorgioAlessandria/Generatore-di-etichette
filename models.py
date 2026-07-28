@@ -38,6 +38,11 @@ class associazioni_etichette(db.Model):
         nullable=False,
     )
     Tipo_etichetta = db.Column(db.String(100), nullable=False)
+    Sito_internet = db.Column(db.String(255), nullable=True)
+    Url_qrcode = db.Column(db.String(500), nullable=True)
 
     def __repr__(self) -> str:
-        return f"{self.Codice_articolo},{self.Tipo_etichetta}"
+        return (
+            f"{self.Codice_articolo},{self.Tipo_etichetta},"
+            f"{self.Sito_internet},{self.Url_qrcode}"
+        )
