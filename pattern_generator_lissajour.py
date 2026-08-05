@@ -362,6 +362,30 @@ def compose_label(
         d.text((content_x1 - pad - tw, y + 6), value, font=font_med, fill=0)
         y += cell_h
 
+    def split_row(
+        left_label: str,
+        left_value: str,
+        right_label: str,
+        right_value: str,
+    ):
+        nonlocal y
+        middle = (x + content_x1) // 2
+        d.rectangle([x, y, content_x1, y + cell_h], outline=1, width=2)
+        d.line((middle, y, middle, y + cell_h), fill=0, width=2)
+        for cell_x0, cell_x1, label, value in (
+            (x, middle, left_label, left_value),
+            (middle, content_x1, right_label, right_value),
+        ):
+            d.text((cell_x0 + 4, y + 10), label, font=font_small, fill=0)
+            value_width = d.textbbox((0, 0), value, font=font_med)[2]
+            d.text(
+                (cell_x1 - 4 - value_width, y + 6),
+                value,
+                font=font_med,
+                fill=0,
+            )
+        y += cell_h
+
     d.rectangle([x, y, content_x1, y + cell_h], outline=0, width=1)
 
     d.text((x + 5, y + 9), "MATRICOLA serial", font=font_small, fill=0)
@@ -371,9 +395,9 @@ def compose_label(
 
     row("MODELLO model", model)
     row("ANNO year", str(year))
-    row("Voltage - Current", f"{voltage}V  -  {current}A")
-    row("Power - Phases", f"{power_w}W  -  {phases}")
-    row("Frequency - Weight", f"{freq}Hz - {weight_kg}Kg")
+    split_row("Voltage", f"{voltage}V", "Current", f"{current}A")
+    split_row("Power", f"{power_w}W", "Phases", str(phases))
+    split_row("Frequency", f"{freq}Hz", "Weight", f"{weight_kg}Kg")
 
     ce_height = math.ceil(5 * dpi / 25.4)
     moca_height = math.ceil(5.5 * dpi / 25.4)
@@ -449,7 +473,7 @@ def compose_label(
 
     footer = f"{manufacturer} - {address}"
     footer_width = d.textbbox((0, 0), footer, font=font_tiny)[2]
-    footer_x = x + (content_x1 - x - footer_width) // 2
+    footer_x = (w_px - footer_width) // 2
     d.text((footer_x, h_px - m - font_tiny.size - 2), footer, font=font_tiny, fill=0)
     return img
 
