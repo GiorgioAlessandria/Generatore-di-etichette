@@ -329,8 +329,9 @@ def compose_label(
     qr_img = make_qr(payload, qr_side, logo_path)
     qr_size = 215
     qr_img = qr_img.resize((qr_size, qr_size), Image.LANCZOS)
-    img.paste(pat, (pat_size[0] - 40, pat_size[1] - 15))
-    img.paste(qr_img, (m, h_px - m - qr_size))
+    pattern_center_x = m + pattern_w // 2
+    img.paste(pat, (pattern_center_x - pat.width // 2, pat_size[1] - 15))
+    img.paste(qr_img, (pattern_center_x - qr_size // 2, h_px - m - qr_size))
 
     # QR payload  (autosufficiente)
 
@@ -446,10 +447,10 @@ def compose_label(
     )
     img.paste(logo_int_resized, (x_pos_logo, y_pos_logo), mask=logo_int_resized)
 
-    # footer costruttore (testo verticale lungo bordo sinistro dell'area contenuti)
-    footer = address
-    # stampiamo in basso a sinistra
-    d.text((x, h_px - m - font_tiny.size - 2), footer, font=font_tiny, fill=0)
+    footer = f"{manufacturer} - {address}"
+    footer_width = d.textbbox((0, 0), footer, font=font_tiny)[2]
+    footer_x = x + (content_x1 - x - footer_width) // 2
+    d.text((footer_x, h_px - m - font_tiny.size - 2), footer, font=font_tiny, fill=0)
     return img
 
 
