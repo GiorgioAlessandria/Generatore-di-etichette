@@ -1,50 +1,19 @@
-# !/usr/bin/env python3
-from PIL import Image
-
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-import matplotlib
+
 import pymupdf
-import qrcode.constants
-import qrcode
-from PIL import Image, ImageDraw, ImageFont
-import io
+from PIL import Image, ImageDraw
 from pathlib import Path
 import math
-from typing import Optional, Tuple
-import numpy as np
-import hashlib
-import base64
 import os
-from pattern_generator_lissajour import (
+
+from pattern_generator_lissajour_bw import (
     build_qr_payload,
     mm_to_px,
     load_font,
     make_qr,
+    to_binary,
 )
-
-
-# -------------------------- pattern --------------------------
-
-
-def pattern_grid(hash_hex: str, grid: int, scale: int) -> Image.Image:
-    bits_needed = grid * grid
-    bits = bin(int(hash_hex, 16))[2:]
-    if len(bits) < bits_needed:
-        reps = (bits_needed + len(bits) - 1) // len(bits)
-        bits = (bits * reps)[:bits_needed]
-    else:
-        bits = bits[:bits_needed]
-    arr = np.array([255 if b == "1" else 0 for b in bits], dtype=np.uint8).reshape(
-        (grid, grid)
-    )
-    img_small = Image.fromarray(arr, mode="L")
-    return img_small.resize((grid * scale, grid * scale), resample=Image.NEAREST)
-
-
-def gcd(a, b):
-    while b:
-        a, b = b, a % b
-    return a
 
 
 # -------------------------- layout --------------------------
@@ -85,21 +54,18 @@ def compose_label(
 
     # margini dell'etichetta
     m = mm_to_px(1, dpi)
-    # area pattern (striscia verticale ~ 18 mm)
     pattern_w_mm = 20.0
     pattern_w = mm_to_px(pattern_w_mm, dpi)
     content_x0 = m + (pattern_w if pattern_side == "left" else 0)
     content_x1 = w_px - m - (pattern_w if pattern_side == "right" else 0)
 
-    # dimensioni pattern x e y
     payload = build_qr_payload(qr_url, serial)
-    qr_side = mm_to_px(10, int(dpi))  # ~24mm
+    qr_side = mm_to_px(10, int(dpi))
     qr_img = make_qr(payload, qr_side, logo_path)
-    qr_img = qr_img.resize((240, 240), Image.LANCZOS)
+    qr_img = qr_img.resize((240, 240), Image.Resampling.NEAREST)
+    qr_img = to_binary(qr_img, threshold=200)
     img.paste(qr_img, (m, m))
     qr_bottom = m + qr_img.height
-
-    # QR payload (autosufficiente)
 
     # font
     font_big = load_font(font_path, size=max(22, int(h_px * 0.06)))
@@ -107,7 +73,6 @@ def compose_label(
     font_small = load_font(font_path, size=max(18, int(h_px * 0.045)))
     font_tiny = load_font(font_path, size=max(16, int(h_px * 0.052)))
 
-    # titoli colonna (riga/colonna stile tabella semplice)
     x = mm_to_px(35, dpi)
 
     line_gap = int(font_small.size * 0.35)
@@ -117,17 +82,12 @@ def compose_label(
     y = table_bottom - (table_rows * cell_h)
     table_top = y
 
-    def black_func(x):
-        return 0 if x < 254 else 255
-
     def row(label_it_en: str, value: str):
         nonlocal y
-        # etichetta a sinistra, valore a destra
         d.rectangle([x, y, content_x1, y + cell_h], outline=1, width=2)
         pad = 4
         d.text((x + pad, y + 10), label_it_en, font=font_small, fill=0)
-        # valore allineato a destra
-        tw, th = d.textbbox((0, 0), value, font=font_med)[2:]
+        tw = d.textbbox((0, 0), value, font=font_med)[2]
         d.text((content_x1 - pad - tw, y + 6), value, font=font_med, fill=0)
         y += cell_h
 
@@ -141,14 +101,14 @@ def compose_label(
         middle = (x + content_x1) // 2
         d.rectangle([x, y, content_x1, y + cell_h], outline=1, width=2)
         d.line((middle, y, middle, y + cell_h), fill=0, width=2)
-        for cell_x0, cell_x1, label, value in (
+        for cell_x0, cell_x1_local, label, value in (
             (x, middle, left_label, left_value),
             (middle, content_x1, right_label, right_value),
         ):
             d.text((cell_x0 + 4, y + 10), label, font=font_small, fill=0)
             value_width = d.textbbox((0, 0), value, font=font_med)[2]
             d.text(
-                (cell_x1 - 4 - value_width, y + 6),
+                (cell_x1_local - 4 - value_width, y + 6),
                 value,
                 font=font_med,
                 fill=0,
@@ -165,11 +125,7 @@ def compose_label(
             font_path,
             size=max(
                 14,
-                int(
-                    description_font.size
-                    * max_description_width
-                    / description_width
-                ),
+                int(description_font.size * max_description_width / description_width),
             ),
         )
         description_box = d.textbbox((0, 0), description, font=description_font)
@@ -205,6 +161,7 @@ def compose_label(
     ce_height = ce_target_height
     ce_width = round(ce_image.width * ce_height / ce_image.height)
     ce_image_resized = ce_image.resize((ce_width, ce_height), Image.Resampling.LANCZOS)
+    ce_image_resized = to_binary(ce_image_resized, threshold=200)
     img.paste(ce_image_resized, (content_x1 - ce_width, y_pos))
     y_pos = y_pos + ce_height + certification_gap
 
@@ -216,6 +173,7 @@ def compose_label(
     moca_image_resized = moca_image.resize(
         (moca_width, moca_height), Image.Resampling.LANCZOS
     )
+    moca_image_resized = to_binary(moca_image_resized, threshold=200)
     img.paste(moca_image_resized, (content_x1 - moca_width, y_pos))
     y_pos = y_pos + moca_height + certification_gap
 
@@ -249,15 +207,14 @@ def compose_label(
         ).getbbox()
     ):
         bar_start -= 1
-    bar_height = round(
-        (raee_image.height - bar_start) * raee_height / raee_image.height
-    )
+    bar_height = round((raee_image.height - bar_start) * raee_height / raee_image.height)
     if bar_height < math.ceil(dpi / 25.4):
         raise ValueError("La barra RAEE deve essere alta almeno 1 mm")
     raee_width = round(raee_image.width * raee_height / raee_image.height)
     raee_image_resized = raee_image.resize(
         (raee_width, raee_height), Image.Resampling.LANCZOS
     )
+    raee_image_resized = to_binary(raee_image_resized, threshold=200)
     if y_pos + raee_height > table_top:
         raise ValueError("I simboli di certificazione si sovrappongono alla tabella")
     img.paste(raee_image_resized, (content_x1 - raee_width, y_pos))
@@ -268,9 +225,12 @@ def compose_label(
     logo_int_image = Image.open(logo_full_path).convert("RGBA")
     logo_int_height = int(logo_int_image.height * (logo_width / logo_int_image.width))
     logo_int_resized = logo_int_image.resize(
-        (logo_width, logo_int_height), Image.BILINEAR
+        (logo_width, logo_int_height), Image.Resampling.LANCZOS
     )
-    img.paste(logo_int_resized, (x_pos_logo, y_pos_logo), mask=logo_int_resized)
+    logo_bg = Image.new("RGBA", logo_int_resized.size, "white")
+    logo_bg.alpha_composite(logo_int_resized)
+    logo_int_bw = to_binary(logo_bg, threshold=200)
+    img.paste(logo_int_bw, (x_pos_logo, y_pos_logo))
 
     probake_image = Image.open(probake_path).convert("RGBA")
     probake_max_width = x - (2 * m)
@@ -315,13 +275,16 @@ def compose_label(
         max(1, int(probake_image.width * logo_scale)),
         max(1, int(probake_image.height * logo_scale)),
     )
-    probake_image = probake_image.resize(logo_size, Image.LANCZOS)
+    probake_image = probake_image.resize(logo_size, Image.Resampling.LANCZOS)
+    probake_bg = Image.new("RGBA", probake_image.size, "white")
+    probake_bg.alpha_composite(probake_image)
+    probake_image_bw = to_binary(probake_bg, threshold=200)
 
-    block_height = captions_height + block_gap + probake_image.height
+    block_height = captions_height + block_gap + probake_image_bw.height
     block_y = probake_top + (probake_max_height - block_height) // 2
     made_in_italy_x = m + (probake_max_width - made_in_italy_width) // 2
     caption_x = m + (probake_max_width - caption_width) // 2
-    probake_x = m + (probake_max_width - probake_image.width) // 2
+    probake_x = m + (probake_max_width - probake_image_bw.width) // 2
     probake_caption_y = block_y + made_in_italy_height + caption_gap
     probake_y = block_y + captions_height + block_gap
 
@@ -340,15 +303,16 @@ def compose_label(
         spacing=2,
         align="center",
     )
-    img.paste(probake_image, (probake_x, probake_y), mask=probake_image)
+    img.paste(probake_image_bw, (probake_x, probake_y))
 
-    # Footer subito sotto il logo Bernardi.
     footer = address
     footer_width = d.textbbox((0, 0), footer, font=font_tiny)[2]
     footer_x = x_pos_logo + (logo_width - footer_width) // 2
     footer_y = y_pos_logo + logo_int_height + 2
     d.text((footer_x, footer_y), footer, font=font_tiny, fill=0)
-    return img
+
+    return to_binary(img, threshold=200)
+
 
 
 def label_generator_probake(
@@ -437,7 +401,7 @@ if __name__ == "__main__":
         description="Impastatrice planetaria",
     )
 
-    output_path = base_dir / "preview_usa.png"
+    output_path = base_dir / "preview_usa_bw.png"
     preview.save(output_path)
     preview.show()
     print(f"Anteprima salvata in: {output_path}")

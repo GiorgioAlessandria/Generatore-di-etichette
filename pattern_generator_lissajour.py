@@ -25,6 +25,16 @@ def mm_to_px(mm: float, dpi: int) -> int:
     return int(round(float(mm) / 25.4 * int(dpi)))
 
 
+def to_binary(image: Image.Image, threshold: int = 200) -> Image.Image:
+    """Convert an image to pure 1-bit black/white without dithering.
+
+    Pixels below ``threshold`` become black; all others become white.
+    Using ``point(..., mode="1")`` avoids Floyd-Steinberg dithering.
+    """
+    gray = image.convert("L")
+    return gray.point(lambda px: 0 if px < threshold else 255, mode="1")
+
+
 # -------------------------- font --------------------------
 def load_font(preferred: Optional[str], size: int) -> ImageFont.FreeTypeFont:
     if preferred and os.path.isfile(preferred):
@@ -78,7 +88,7 @@ def make_qr(data: str, size_px: int, logo_path) -> Image.Image:
     qr.make(fit=True)
 
     # Create the QR code image
-    qr_img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+    qr_img = qr.make_image(fill_color="black", back_color="white").convert("L")
 
     # Open the logo image
     logo = Image.open(logo_path).convert("RGBA")
@@ -86,7 +96,7 @@ def make_qr(data: str, size_px: int, logo_path) -> Image.Image:
     # Resize the logo
     qr_width, qr_height = qr_img.size
     logo_size = int(qr_width * 0.30)  # Adjust size as needed
-    logo = logo.resize((logo_size, logo_size), Image.LANCZOS)
+    logo = logo.resize((logo_size, logo_size), Image.Resampling.LANCZOS)
 
     # Calculate position for the logo
     logo_position = ((qr_width - logo_size) // 2, (qr_height - logo_size) // 2)
@@ -98,9 +108,11 @@ def make_qr(data: str, size_px: int, logo_path) -> Image.Image:
     ] = 255
     qr_img = Image.fromarray(qr_array)
 
-    # Paste the logo onto the QR code
+    # Paste the logo onto the QR code, then force pure black/white.
+    # The alpha mask can introduce gray edge pixels, so binarize afterward.
+    qr_img = qr_img.convert("RGBA")
     qr_img.paste(logo, logo_position, mask=logo)
-    qr_img.resize((5, 5))
+    qr_img = to_binary(qr_img, threshold=200)
 
     return qr_img
 
@@ -263,8 +275,7 @@ def render_band_lissajous(seed: str, dim_mm, dpi: int, font_path="Arial"):
         fill=(0, 0, 0),
         font=load_font(font_path, size=max(20, int(20 * 0.065))),
     )
-    image = image.convert("RGBA")
-    return image
+    return to_binary(image, threshold=200)
 
 
 # -------------------------- layout --------------------------
@@ -321,14 +332,15 @@ def compose_label(
         g = pattern_grid(seed_hex, grid=32, scale=max(6, pat_size[0] // 32))
         g = g.resize(pat_size, Image.NEAREST)
         gu = render_band_lissajous(seed_hex, pat_size, int(dpi))
-        pat = Image.blend(gu, g, alpha=0.52)
+        pat = Image.blend(gu.convert("L"), g.convert("L"), alpha=0.52)
+        pat = to_binary(pat, threshold=200)
     else:
         pat = render_band_lissajous(seed_hex, pat_size, int(dpi))
     payload = build_qr_payload(qr_url, serial)
     qr_side = mm_to_px(90, int(dpi))  # ~24mm
     qr_img = make_qr(payload, qr_side, logo_path)
     qr_size = 215
-    qr_img = qr_img.resize((qr_size, qr_size), Image.LANCZOS)
+    qr_img = qr_img.resize((qr_size, qr_size), Image.Resampling.NEAREST)
     pattern_center_x = m + pattern_w // 2
     img.paste(pat, (pattern_center_x - pat.width // 2, pat_size[1] - 15))
     img.paste(qr_img, (pattern_center_x - qr_size // 2, h_px - m - qr_size))
@@ -390,7 +402,7 @@ def compose_label(
 
     d.text((x + 5, y + 9), "MATRICOLA serial", font=font_small, fill=0)
     serial_width = d.textbbox((0, 0), serial, font=font_big)[2]
-    d.text((content_x1 - 6 - serial_width, y + 6), serial, font=font_big, fill=10)
+    d.text((content_x1 - 6 - serial_width, y + 6), serial, font=font_big, fill=0)
     y += cell_h
 
     row("MODELLO model", model)
@@ -410,6 +422,7 @@ def compose_label(
     ce_image.paste(ce_source.convert("L"), mask=ce_source.getchannel("A"))
     ce_width = round(ce_image.width * ce_height / ce_image.height)
     ce_image = ce_image.resize((ce_width, ce_height), Image.Resampling.LANCZOS)
+    ce_image = to_binary(ce_image, threshold=200)
     img.paste(ce_image, (content_x1 - ce_width, y_pos))
     y_pos += ce_height + certification_gap
 
@@ -418,6 +431,7 @@ def compose_label(
     moca_image.paste(moca_source.convert("L"), mask=moca_source.getchannel("A"))
     moca_width = round(moca_image.width * moca_height / moca_image.height)
     moca_image = moca_image.resize((moca_width, moca_height), Image.Resampling.LANCZOS)
+    moca_image = to_binary(moca_image, threshold=200)
     img.paste(moca_image, (content_x1 - moca_width, y_pos))
     y_pos += moca_height + certification_gap
 
@@ -457,6 +471,7 @@ def compose_label(
         raise ValueError("La barra RAEE deve essere alta almeno 1 mm")
     raee_width = round(raee_image.width * raee_height / raee_image.height)
     raee_image = raee_image.resize((raee_width, raee_height), Image.Resampling.LANCZOS)
+    raee_image = to_binary(raee_image, threshold=200)
     if y_pos + raee_height > h_px - m:
         raise ValueError("I simboli di certificazione superano l'etichetta")
     img.paste(raee_image, (content_x1 - raee_width, y_pos))
@@ -467,15 +482,22 @@ def compose_label(
     logo_int_image = Image.open(logo_full_path).convert("RGBA")
     logo_int_height = int(logo_int_image.height * (logo_width / logo_int_image.width))
     logo_int_resized = logo_int_image.resize(
-        (logo_width, logo_int_height), Image.BILINEAR
+        (logo_width, logo_int_height), Image.Resampling.LANCZOS
     )
-    img.paste(logo_int_resized, (x_pos_logo, y_pos_logo), mask=logo_int_resized)
+    # Composite transparent logo on white first, then binarize.
+    logo_bg = Image.new("RGBA", logo_int_resized.size, "white")
+    logo_bg.alpha_composite(logo_int_resized)
+    logo_int_bw = to_binary(logo_bg, threshold=200)
+    img.paste(logo_int_bw, (x_pos_logo, y_pos_logo))
 
     footer = f"{manufacturer} - {address}"
     footer_width = d.textbbox((0, 0), footer, font=font_tiny)[2]
     footer_x = (w_px - footer_width) // 2
     d.text((footer_x, h_px - m - font_tiny.size - 2), footer, font=font_tiny, fill=0)
-    return img
+
+    # Final safety pass: the label leaves compose_label as a true 1-bit image.
+    # This removes anti-aliased gray pixels from text, lines and imported graphics.
+    return to_binary(img, threshold=200)
 
 
 def label_generator(
