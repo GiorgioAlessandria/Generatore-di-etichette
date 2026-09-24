@@ -7,7 +7,7 @@ from pathlib import Path
 import math
 import os
 
-from pattern_generator_lissajour_bw import (
+from pattern_generator_lissajour import (
     build_qr_payload,
     mm_to_px,
     load_font,
