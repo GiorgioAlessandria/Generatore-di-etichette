@@ -7,9 +7,9 @@ import pymupdf
 
 ARTICLE_RE = re.compile(
         r"(?<![A-Z0-9])"
-        r"(?=[A-Z0-9]{9,11}(?![A-Z0-9]))"
+        r"(?=[A-Z0-9]{9,20}(?![A-Z0-9]))"
         r"(?=[A-Z]{2}[A-Z0-9]*\d)"
-        r"[A-Z]{2}[A-Z0-9]{7,9}"
+        r"[A-Z]{2}[A-Z0-9]{7,18}"
         r"(?![A-Z0-9])",
         re.IGNORECASE
         )
