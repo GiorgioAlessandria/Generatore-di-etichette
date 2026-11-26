@@ -4,13 +4,14 @@ from app import db
 from models import associazioni_etichette
 from pattern_generator_lissajour import label_generator
 from pattern_generator_probake import label_generator_probake
-
+from pattern_generator_waffle import label_generator_waffle
 
 TIPO_ETICHETTA_STANDARD = "standard"
 
 GENERATORI_ETICHETTE = {
     TIPO_ETICHETTA_STANDARD: label_generator,
     "usa": label_generator_probake,
+    "waffle":label_generator_waffle,
 }
 
 ASSOCIAZIONI_PREDEFINITE = {
@@ -21,6 +22,10 @@ ASSOCIAZIONI_PREDEFINITE = {
     "usa": {
         "sito_internet": "www.missbakerusa.com",
         "url_qrcode": "https://www.missbakerusa.com/?serial_number={serial}",
+    },
+    "waffle": {
+        "sito_internet": "wafflefactory.com",
+        "url_qrcode": "https://wafflefactory.com/",
     },
 }
 
