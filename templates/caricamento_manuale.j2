@@ -72,8 +72,15 @@
                             class="form-label" for="peso"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Peso (kg)</label><input
                             class="form-control" type="text" required="" name="peso"
-                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><input
-                            class="btn btn-lg btn-primary ms-0 me-0 mt-2 mb-2" type="submit">
+                            style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;">
+                        <button class="btn btn-lg btn-primary ms-0 me-0 mt-2 mb-2" type="submit"
+                            name="formato" value="pdf">Genera PDF per stampa</button>
+                        <button class="btn btn-lg btn-outline-primary ms-0 me-0 mt-2 mb-2" type="submit"
+                            name="formato" value="png">Scarica PNG</button>
+                        <p class="form-text">Stampa il PDF al 100%, senza adattamento alla pagina.
+                            Per Waffle seleziona il profilo waffle del modello: lo stampo viene
+                            ricavato automaticamente dal modello WF (es. WF0123000).
+                            <a href="{{ url_for('gestione_associazioni_etichette') }}">Configura i profili etichetta</a>.</p>
                     </form>
                 </div>
             </div>

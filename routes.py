@@ -318,16 +318,24 @@ def register_routes(app, db):
                 dpi,
                 associazione_id=dati["associazione_id"] or None,
             )
-            immagine = BytesIO()
-            etichetta.save(immagine, format="PNG", dpi=(dpi, dpi))
-            immagine.seek(0)
+            formato = str(request.form.get("formato") or "png").lower()
+            if formato == "pdf":
+                documento = etichette_in_pdf([etichetta], dpi)
+                mimetype = "application/pdf"
+            elif formato == "png":
+                documento = BytesIO()
+                etichetta.save(documento, format="PNG", dpi=(dpi, dpi))
+                documento.seek(0)
+                mimetype = "image/png"
+            else:
+                raise ValueError("Formato etichetta non valido: scegli PDF o PNG.")
 
-            filename = f"etichetta_{dati['matricola']}_{datetime.now():%Y%m%d_%H%M%S}.png"
+            filename = f"etichetta_{dati['matricola']}_{datetime.now():%Y%m%d_%H%M%S}.{formato}"
             risposta = make_response(
                 send_file(
-                    immagine,
-                    mimetype="image/png",
-                    as_attachment=True,
+                    documento,
+                    mimetype=mimetype,
+                    as_attachment=formato == "png",
                     download_name=filename,
                 )
             )

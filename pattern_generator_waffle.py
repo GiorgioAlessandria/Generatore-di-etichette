@@ -17,14 +17,14 @@ STAMPI = {
     "03": "Waffines",
     "04": "Bruxelles",
 }
-MATRICOLA_WAFFLE_RE = re.compile(r"WF(?P<stampo>[0-9]{2})[0-9]+")
+MODELLO_WAFFLE_RE = re.compile(r"WF(?P<stampo>[0-9]{2})[0-9]+")
 
 
-def stampo_da_matricola(serial):
-    """Le due cifre dopo WF identificano lo stampo; il progressivo e' ignorato."""
-    match = MATRICOLA_WAFFLE_RE.fullmatch(str(serial).strip().upper())
+def stampo_da_modello(model):
+    """Le due cifre dopo WF nel modello identificano lo stampo; il resto e' ignorato."""
+    match = MODELLO_WAFFLE_RE.fullmatch(str(model).strip().upper())
     if match is None:
-        raise ValueError("Matricola Waffle non valida: usa WF + 2 cifre stampo + progressivo numerico (es. WF0123000).")
+        raise ValueError("Modello Waffle non valido: usa WF + 2 cifre stampo + cifre successive (es. WF0123000).")
     codice = match.group("stampo")
     if codice not in STAMPI:
         raise ValueError(f"Codice stampo '{codice}' non riconosciuto: valori ammessi 01, 02, 03, 04.")
@@ -54,7 +54,7 @@ def label_generator_waffle(
     size_label=(80, 50), dpi=250, font_path="Arial",
     ce_path=None, moca_path=None, raee_path=None, **_unused,
 ) -> Image.Image:
-    stampo = stampo_da_matricola(serial)
+    stampo = stampo_da_modello(model)
     if len(size_label) != 2 or any(float(value) <= 0 for value in size_label) or int(dpi) <= 0:
         raise ValueError("Dimensioni etichetta e DPI devono essere positivi.")
     width, height = (mm_to_px(value, dpi) for value in size_label)
@@ -64,7 +64,7 @@ def label_generator_waffle(
     draw = ImageDraw.Draw(image)
     x = lambda mm: round(mm * width / 80)
     y = lambda mm: round(mm * height / 50)
-    stroke = max(1, mm_to_px(0.15, dpi))
+    stroke = max(1, mm_to_px(0.30, dpi))
 
     def text(value, box, size_mm, centered=False):
         value = str(value)
@@ -120,7 +120,7 @@ def label_generator_waffle(
     symbol(moca_path, (x(70), y(5), x(77), y(12)))
 
     left, divider, right = x(3), x(33.5), x(77)
-    top, row_height, bottom = y(17.5), y(4.1), y(40.5)
+    top, row_height, bottom = y(17), y(4.6), y(43.5)
     table_end = top + row_height * 4
     draw.rectangle((left, top, right, bottom), outline=0, width=stroke)
     draw.line((divider, top, divider, table_end), fill=0, width=stroke)
@@ -131,16 +131,16 @@ def label_generator_waffle(
         row_top = top + row_height * index
         row_bottom = row_top + row_height
         draw.line((left, row_bottom, right, row_bottom), fill=0, width=stroke)
-        text(title, (left + x(1), row_top + stroke, divider - x(1), row_bottom), 2.3)
-        text(value, (divider + x(1.5), row_top + stroke, right - x(1), row_bottom), 2.6)
+        text(title, (left + x(1), row_top + stroke, divider - x(1), row_bottom), 2.6)
+        text(value, (divider + x(1.5), row_top + stroke, right - x(1), row_bottom), 2.9)
 
     middle = (table_end + bottom) // 2
-    text(f"{voltage} V - {current} A - {power_w} W",
-         (left + x(1), table_end + stroke, right - x(1), middle), 2.5, centered=True)
-    text(f"{phases} - {freq} Hz - {weight_kg} kg",
-         (left + x(1), middle, right - x(1), bottom - stroke), 2.5, centered=True)
-    text("Belgaufre srl", (left, y(41.5), right, y(45)), 2.6, centered=True)
-    text("wafflefactory.com", (left, y(45), right, y(48.5)), 2.3, centered=True)
+    text(f"{voltage} V - {phases} - {freq} Hz",
+         (left + x(1), table_end + stroke, right - x(1), middle), 2.8, centered=True)
+    text(f"{power_w} W - {current} - {weight_kg} kg",
+         (left + x(1), middle, right - x(1), bottom - stroke), 2.8, centered=True)
+    text("Belgaufre srl - wafflefactory.com", (left, y(44.5), right, y(48.8)),
+         3.0, centered=True)
     return to_binary(image, threshold=200)
 
 

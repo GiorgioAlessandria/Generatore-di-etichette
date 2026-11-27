@@ -376,7 +376,7 @@ class LabelServiceTest(unittest.TestCase):
             "PRIV_KEY_PATH": str(static / "ed25519_private.pem"),
             "LOGO_PATH": str(static / "logo Bernardi B.png"),
             "CE_PATH": str(static / "CE_certificazione.png"),
-            "MOCA_PATH": str(static / "Moca_food_safe_certificazione.png"),
+            "MOCA_PATH": str(static / "Moca_certificazione.png"),
             "LOGO_FULL_PATH": str(static / "logo bernardi intero.png"),
             "RAEE_PATH": str(static / "Raee_certificazione.svg"),
             "PROBAKE_PATH": str(static / "logo_probake.png"),
