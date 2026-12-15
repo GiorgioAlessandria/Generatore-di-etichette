@@ -22,12 +22,20 @@
         <div class="container ms-2" style="width: auto;height: auto;">
             <div class="row" style="width: auto;height: auto;">
                 <div class="col-md-12 ps-3">
-                    {% if modelli_ambigui %}
+                    {% if upload_token %}
                     <p class="ms-3 me-3 mt-5 mb-0" style="font-size: 25px;">
-                        Seleziona la tipologia di etichetta
+                        Completa i dati per la stampa
                     </p>
                     <form class="text-start ms-5 me-4 mt-2 mb-2" action="/upload" method="post">
                         <input type="hidden" name="upload_token" value="{{ upload_token }}">
+                        {% if destinazioni %}
+                        <fieldset class="border rounded p-3 mt-2">
+                            <legend class="fs-6">Simply Bread · {{ codice_simply_bread }}</legend>
+                            {% include '_destinazione_simply_bread.j2' %}
+                            <p class="form-text mb-0">La scelta vale per tutte le etichette Simply Bread di questo PDF.</p>
+                        </fieldset>
+                        {% endif %}
+                        {% if modelli_ambigui %}
                         <div class="alert alert-info mt-3" role="alert">
                             Il PDF contiene modelli con più profili. Scegli un solo profilo per ciascun modello:
                             la scelta verrà applicata a tutte le sue etichette.
@@ -40,9 +48,9 @@
                                 </label>
                                 <select class="form-select" id="profilo-{{ codice }}"
                                     name="profilo_{{ codice }}" required>
-                                    <option value="" selected disabled>Seleziona il profilo</option>
+                                    <option value="" {% if codice not in scelte_profili %}selected{% endif %} disabled>Seleziona il profilo</option>
                                     {% for profilo in profili %}
-                                    <option value="{{ profilo.id }}">
+                                    <option value="{{ profilo.id }}" {% if scelte_profili.get(codice) == profilo.id %}selected{% endif %}>
                                         {{ profilo.Sito_internet }} · {{ profilo.Tipo_etichetta }}
                                         · QR: {{ profilo.Url_qrcode }}
                                     </option>
@@ -51,6 +59,7 @@
                             </div>
                             {% endfor %}
                         </fieldset>
+                        {% endif %}
                         <div class="d-flex flex-row align-items-center mt-2">
                             <button class="btn btn-lg btn-primary me-2" type="submit">Genera</button>
                             <button class="btn btn-lg btn-outline-secondary" type="submit" name="azione"

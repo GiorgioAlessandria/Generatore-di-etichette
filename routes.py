@@ -16,6 +16,7 @@ from label_service import (
     normalizza_codice_articolo,
 )
 from models import articoli, associazioni_etichette, parametri
+from pattern_generator_simply_bread import CODICE_SIMPLY_BREAD, DESTINAZIONI_SIMPLY_BREAD
 from pdf_reader import ARTICLE_RE, reader
 
 
@@ -122,6 +123,15 @@ def dati_generatore_da_articolo(articolo: dict) -> dict:
 def dati_generatore_da_form() -> dict:
     modello = normalizza_codice_articolo(request.form.get("modello"))
     articolo = articoli.query.filter_by(Codice_articolo=modello).first()
+    if modello == CODICE_SIMPLY_BREAD:
+        return {
+            "matricola": str(request.form.get("matricola") or "").strip(),
+            "modello": modello,
+            "descrizione": articolo.Descrizione if articolo else None,
+            "peso": articolo.Peso if articolo else None,
+            "destinazione": request.form.get("destinazione"),
+            "associazione_id": None,
+        }
     return {
         "matricola": str(request.form.get("matricola") or "").strip(),
         "modello": modello,
@@ -141,17 +151,29 @@ def register_routes(app, db):
     def pagina_caricamento_automatico(
         upload_token=None,
         modelli_ambigui=None,
+        scelte_profili=None,
+        contiene_simply_bread=False,
+        destinazione=None,
     ):
         return render_template(
             "caricamento_automatico.j2",
             upload_token=upload_token,
             modelli_ambigui=modelli_ambigui or {},
+            scelte_profili=scelte_profili or {},
+            codice_simply_bread=CODICE_SIMPLY_BREAD,
+            destinazioni=DESTINAZIONI_SIMPLY_BREAD if contiene_simply_bread else {},
+            destinazione=destinazione,
         )
 
-    def pagina_caricamento_manuale():
+    def pagina_caricamento_manuale(dati_simply=None):
+        dati_simply = dati_simply or {}
         return render_template(
             "caricamento_manuale.j2",
             associazioni=profili_etichette(),
+            codice_simply_bread=CODICE_SIMPLY_BREAD,
+            destinazioni=DESTINAZIONI_SIMPLY_BREAD,
+            destinazione=dati_simply.get("destinazione"),
+            dati_simply=dati_simply,
         )
 
     @app.route("/")
@@ -185,7 +207,11 @@ def register_routes(app, db):
                 filepath = os.path.join(app.config["UPLOAD_FOLDER"], upload_token)
                 file.save(filepath)
 
-            valori_letti = reader(filepath, known_articles=elenco_articoli_db())
+            valori_letti = reader(
+                filepath,
+                known_articles=elenco_articoli_db(),
+                articolo_matricola_breve=CODICE_SIMPLY_BREAD,
+            )
 
             if not valori_letti or not any(x.get("Articolo") for x in valori_letti):
                 raise ValueError("Nessun codice articolo trovato nel PDF.")
@@ -202,8 +228,13 @@ def register_routes(app, db):
                 )
 
             codici_modello = sorted(
-                {articolo["Articolo"] for articolo in valori_articoli}
+                {articolo["Articolo"] for articolo in valori_articoli} - {CODICE_SIMPLY_BREAD}
             )
+            contiene_simply_bread = any(
+                articolo["Articolo"] == CODICE_SIMPLY_BREAD for articolo in valori_articoli
+            )
+            ha_scelta = bool(request.form.get("upload_token"))
+            destinazione = request.form.get("destinazione") if ha_scelta else None
             profili_per_modello = {codice: [] for codice in codici_modello}
             profili_trovati = (
                 associazioni_etichette.query.filter(
@@ -241,16 +272,22 @@ def register_routes(app, db):
                 scelte_profili[codice] = profilo_id
 
             modelli_senza_scelta = set(modelli_ambigui) - set(scelte_profili)
-            if modelli_senza_scelta:
-                if request.form.get("upload_token"):
+            manca_destinazione = (
+                contiene_simply_bread and destinazione not in DESTINAZIONI_SIMPLY_BREAD
+            )
+            if modelli_senza_scelta or manca_destinazione:
+                if ha_scelta:
                     flash(
-                        "Seleziona un profilo per ogni modello indicato.",
+                        "Completa le scelte indicate prima di generare le etichette.",
                         "warning",
                     )
                 conserva_upload = True
                 return pagina_caricamento_automatico(
                     upload_token=upload_token,
                     modelli_ambigui=modelli_ambigui,
+                    scelte_profili=scelte_profili,
+                    contiene_simply_bread=contiene_simply_bread,
+                    destinazione=destinazione,
                 )
 
             profilo_scelto_per_modello = {
@@ -266,13 +303,15 @@ def register_routes(app, db):
             etichette = []
             for articolo in valori_articoli:
                 dati = dati_generatore_da_articolo(articolo)
+                if dati["modello"] == CODICE_SIMPLY_BREAD:
+                    dati["destinazione"] = destinazione
                 etichette.append(
                     genera_etichetta(
                         dati,
                         app.config,
                         size_mm,
                         dpi,
-                        associazione_id=profilo_scelto_per_modello[dati["modello"]],
+                        associazione_id=profilo_scelto_per_modello.get(dati["modello"]),
                     )
                 )
             pdf = etichette_in_pdf(etichette, dpi)
@@ -343,7 +382,8 @@ def register_routes(app, db):
             return risposta
         except (ValueError, VarianteEtichettaNonDisponibile) as errore:
             flash(str(errore), "danger")
-            return pagina_caricamento_manuale(), 400
+            dati_simply = dati if dati["modello"] == CODICE_SIMPLY_BREAD else None
+            return pagina_caricamento_manuale(dati_simply), 400
         except Exception:
             app.logger.exception("Errore durante la generazione manuale")
             flash("Errore durante la generazione dell'etichetta.", "danger")
@@ -372,6 +412,10 @@ def register_routes(app, db):
                             "success",
                         )
                 elif azione == "salva":
+                    if codice == CODICE_SIMPLY_BREAD:
+                        raise ValueError(
+                            f"L'articolo {codice} usa il layout Simply Bread dedicato."
+                        )
                     associazione_id = str(
                         request.form.get("associazione_id") or ""
                     ).strip()

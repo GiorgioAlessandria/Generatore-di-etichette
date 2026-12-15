@@ -56,15 +56,6 @@ Per la distribuzione IIS, verificare invece tutti i percorsi in `instance/config
 
 ## Verifica
 
-Nel Creatore manuale, scegliere il profilo del modello e usare **Genera PDF per stampa**
-per aprire una pagina con le dimensioni dell'etichetta. Stampare al 100%, senza
-adattamento alla pagina. **Scarica PNG** mantiene il download dell'immagine.
-Il layout `waffle` riconosce lo stampo dalla matricola `WF` + due cifre + progressivo:
-01 = liège, 02 = Lunchwaf, 03 = Waffines, 04 = Bruxelles. Occorre associare il
-profilo `waffle` all'articolo nella pagina Associazioni etichette.
-Per le matricole WF usare il Creatore manuale: il lettore ODP attuale riconosce
-matricole numeriche e il flusso automatico ricava l'anno dalle prime due cifre.
-
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v
 ```

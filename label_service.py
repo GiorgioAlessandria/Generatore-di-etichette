@@ -4,6 +4,7 @@ from app import db
 from models import associazioni_etichette
 from pattern_generator_lissajour import label_generator
 from pattern_generator_probake import label_generator_probake
+from pattern_generator_simply_bread import CODICE_SIMPLY_BREAD, label_generator_simply_bread
 from pattern_generator_waffle import label_generator_waffle
 
 TIPO_ETICHETTA_STANDARD = "standard"
@@ -56,6 +57,8 @@ def associazione_predefinita(tipo_etichetta: str) -> dict[str, str]:
 
 def configurazione_etichetta(codice_articolo: str, associazione_id=None):
     codice = normalizza_codice_articolo(codice_articolo)
+    if codice == CODICE_SIMPLY_BREAD:
+        return label_generator_simply_bread, "", ""
     if associazione_id not in (None, ""):
         try:
             associazione_id = int(associazione_id)
@@ -118,6 +121,19 @@ def genera_etichetta(
     generatore, sito_internet, url_qrcode = configurazione_etichetta(
         dati["modello"], associazione_id
     )
+    if generatore is label_generator_simply_bread:
+        return generatore(
+            descrizione=dati.get("descrizione"),
+            matricola=dati["matricola"],
+            peso=dati["peso"],
+            destinazione=dati.get("destinazione"),
+            size_label=size_mm,
+            dpi=int(dpi),
+            logo_full_path=config["LOGO_FULL_PATH"],
+            ce_path=config["CE_PATH"],
+            raee_path=config["RAEE_PATH"],
+            moca_path=config["MOCA_PATH"],
+        )
     argomenti = {
         "serial": dati["matricola"],
         "model": dati["modello"],

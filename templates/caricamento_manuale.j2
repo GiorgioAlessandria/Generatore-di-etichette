@@ -28,17 +28,23 @@
                         <label class="form-label d-flex" for="matricola"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Matricola
                             macchina</label><input class="form-control d-flex" type="text" name="matricola" required=""
+                            value="{{ dati_simply.get('matricola', '') }}"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;"><label
                             class="form-label" for="modello"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Modello macchina</label><input
-                            class="form-control" type="text" name="modello" required=""
+                            class="form-control" type="text" name="modello" id="modello" required=""
+                            value="{{ dati_simply.get('modello', '') }}" data-codice-simply-bread="{{ codice_simply_bread }}"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;">
+                        <fieldset id="campi-simply-bread" class="mt-2" hidden disabled>
+                            {% include '_destinazione_simply_bread.j2' %}
+                        </fieldset>
+                        <fieldset id="campi-profilo">
                         <label class="form-label" for="associazione_id"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Profilo etichetta</label>
                         <select class="form-select" name="associazione_id" id="associazione_id"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;">
                             <option value="">Automatico se il modello ha un solo profilo</option>
-                            {% for profilo in associazioni %}
+                            {% for profilo in associazioni if profilo.Codice_articolo != codice_simply_bread %}
                             <option value="{{ profilo.id }}">
                                 {{ profilo.Codice_articolo }} — {{ profilo.Sito_internet }} · {{ profilo.Tipo_etichetta }}
                             </option>
@@ -73,6 +79,7 @@
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;">Peso (kg)</label><input
                             class="form-control" type="text" required="" name="peso"
                             style="margin-top: 2px;margin-bottom: 3px;margin-left: 5px;width: auto;height: auto;">
+                        </fieldset>
                         <button class="btn btn-lg btn-primary ms-0 me-0 mt-2 mb-2" type="submit"
                             name="formato" value="pdf">Genera PDF per stampa</button>
                         <button class="btn btn-lg btn-outline-primary ms-0 me-0 mt-2 mb-2" type="submit"
@@ -88,6 +95,21 @@
     </main><a class="btn btn-primary btn-lg ms-4 mt-2" role="button" href="/">Torna
         indietro</a>
     <script src="{{ url_for('static', filename='bss/js/bootstrap.min.js') }}"></script>
+    <script>
+        const modello = document.getElementById('modello');
+        const campiSimplyBread = document.getElementById('campi-simply-bread');
+        const campiProfilo = document.getElementById('campi-profilo');
+
+        function aggiornaCampiEtichetta() {
+            const simplyBread = modello.value.trim().toUpperCase() === modello.dataset.codiceSimplyBread;
+            campiSimplyBread.hidden = campiSimplyBread.disabled = !simplyBread;
+            campiProfilo.hidden = campiProfilo.disabled = simplyBread;
+        }
+
+        modello.addEventListener('input', aggiornaCampiEtichetta);
+        window.addEventListener('pageshow', aggiornaCampiEtichetta);
+        aggiornaCampiEtichetta();
+    </script>
 </body>
 
 </html>

@@ -1,0 +1,9 @@
+<label class="form-label fw-bold" for="destinazione">Destinazione di spedizione</label>
+<select class="form-select" id="destinazione" name="destinazione" required>
+    <option value="" disabled {% if destinazione not in destinazioni %}selected{% endif %}>
+        Seleziona la destinazione
+    </option>
+    {% for codice, nome in destinazioni.items() %}
+    <option value="{{ codice }}" {% if destinazione == codice %}selected{% endif %}>{{ nome }}</option>
+    {% endfor %}
+</select>

@@ -15,6 +15,7 @@ ARTICLE_RE = re.compile(
         )
 
 MATRICOLA_RE = re.compile(r"\b\d{6,8}\b")
+MATRICOLA_BREVE_RE = re.compile(r"\b\d{5,8}\b")
 
 
 def _find_articolo(
@@ -112,9 +113,11 @@ def _valid_article(
 
 
 def _find_matricola(
-        text: str
+        text: str,
+        accetta_matricola_breve: bool = False,
         ) -> str:
     lines = _get_lines(text)
+    pattern = MATRICOLA_BREVE_RE if accetta_matricola_breve else MATRICOLA_RE
 
     for index, line in enumerate(lines):
         upper_line = line.upper()
@@ -130,7 +133,7 @@ def _find_matricola(
                 maxsplit = 1
                 )[-1]
 
-        numbers = MATRICOLA_RE.findall(after_label)
+        numbers = pattern.findall(after_label)
         if numbers:
             return numbers[0]
 
@@ -139,7 +142,7 @@ def _find_matricola(
             if "NUMERO BLUETOOTH" in next_line.upper():
                 continue
 
-            numbers = MATRICOLA_RE.findall(next_line)
+            numbers = pattern.findall(next_line)
             if numbers:
                 return numbers[0]
 
@@ -176,7 +179,9 @@ def _ocr_page(
 def reader(
         path_in: str,
         known_articles: Iterable[str] | None = None,
-        use_ocr_fallback: bool = True
+        use_ocr_fallback: bool = True,
+        *,
+        articolo_matricola_breve: str = "",
         ) -> list[dict]:
     list_dati = []
 
@@ -185,7 +190,9 @@ def reader(
             text = page.get_text("text") or ""
 
             articolo = _find_articolo(text, known_articles)
-            matricola = _find_matricola(text)
+            matricola = _find_matricola(
+                text, bool(articolo and articolo == articolo_matricola_breve)
+            )
 
             # Fallback OCR solo se manca qualcosa.
             # Nei due PDF che hai allegato non serve, perché il testo è già estraibile.
@@ -194,7 +201,9 @@ def reader(
 
                 if ocr_text:
                     articolo = articolo or _find_articolo(ocr_text, known_articles)
-                    matricola = matricola or _find_matricola(ocr_text)
+                    matricola = matricola or _find_matricola(
+                        ocr_text, bool(articolo and articolo == articolo_matricola_breve)
+                    )
 
             list_dati.append({
                 "Matricola": matricola,
