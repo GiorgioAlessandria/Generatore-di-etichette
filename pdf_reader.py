@@ -16,6 +16,12 @@ ARTICLE_RE = re.compile(
 
 MATRICOLA_RE = re.compile(r"\b\d{6,8}\b")
 MATRICOLA_BREVE_RE = re.compile(r"\b\d{5,8}\b")
+DESCRIZIONE_RE = re.compile(r"^descrizione\b(?:\s+articolo\b)?\s*[:=]?\s*(.*)$", re.IGNORECASE)
+CAMPO_ODP_RE = re.compile(
+    r"(?:^|\s)(?:rif\.|udm\b|numero bluetooth\b|"
+    r"(?:commessa|quantit[àa]|matricola|articolo|variante|ordine|data)\b(?=\s*(?::|\d|$)))",
+    re.IGNORECASE,
+)
 
 
 def _find_articolo(
@@ -79,6 +85,41 @@ def _get_lines(
         text: str
         ) -> list[str]:
     return [_clean_line(line) for line in text.splitlines() if _clean_line(line)]
+
+
+def _descrizione_da_testo(testo: str) -> str:
+    righe = _get_lines(testo)
+    for indice, riga in enumerate(righe):
+        campo = DESCRIZIONE_RE.fullmatch(riga)
+        if campo is None:
+            continue
+        valore = campo[1] or (righe[indice + 1] if indice + 1 < len(righe) else "")
+        descrizione = CAMPO_ODP_RE.split(valore, maxsplit=1)[0].strip()
+        if descrizione:
+            return descrizione
+    return ""
+
+
+def _descrizione_da_tabella(pagina, articolo: str) -> str:
+    parole = pagina.get_text("words")
+    for x0, y0, _, _, testo, *_ in parole:
+        if testo.casefold() != "descrizione":
+            continue
+        intestazioni = [p for p in parole if abs(p[1] - y0) <= 2]
+        if not any(p[0] < x0 and p[4].casefold() == "articolo" for p in intestazioni):
+            continue
+        sinistra = max(p[2] for p in intestazioni if p[0] < x0)
+        destra = min((p[0] for p in intestazioni if p[0] > x0), default=pagina.rect.width)
+        for codice in parole:
+            if codice[1] <= y0 or codice[2] > sinistra or codice[4].upper() != articolo:
+                continue
+            valori = sorted(
+                (p for p in parole if sinistra <= p[0] < destra and abs(p[1] - codice[1]) <= 2),
+                key=lambda p: p[0],
+            )
+            if valori:
+                return " ".join(p[4] for p in valori)
+    return ""
 
 
 def _unique_keep_order(
@@ -193,6 +234,9 @@ def reader(
             matricola = _find_matricola(
                 text, bool(articolo and articolo == articolo_matricola_breve)
             )
+            descrizione = _descrizione_da_testo(text)
+            if not descrizione and articolo:
+                descrizione = _descrizione_da_tabella(page, articolo)
 
             # Fallback OCR solo se manca qualcosa.
             # Nei due PDF che hai allegato non serve, perché il testo è già estraibile.
@@ -204,10 +248,12 @@ def reader(
                     matricola = matricola or _find_matricola(
                         ocr_text, bool(articolo and articolo == articolo_matricola_breve)
                     )
+                    descrizione = descrizione or _descrizione_da_testo(ocr_text)
 
             list_dati.append({
                 "Matricola": matricola,
-                "Articolo":  articolo
+                "Articolo": articolo,
+                "Descrizione": descrizione,
                 })
 
     return list_dati

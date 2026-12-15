@@ -21,6 +21,22 @@
         {% endfor %}
         {% endwith %}
 
+        {% if articolo_elimina %}
+        <section class="alert alert-warning mt-3" aria-labelledby="titolo-elimina">
+            <h2 class="h5" id="titolo-elimina">Eliminare l'anagrafica {{ articolo_elimina.Codice_articolo }}?</h2>
+            <p>{{ articolo_elimina.Descrizione }}</p>
+            {% if associazioni_per_articolo.get(articolo_elimina.Codice_articolo) %}
+            <p>Saranno eliminati anche i profili etichetta associati a questo articolo.</p>
+            {% endif %}
+            <form method="post" action="{{ url_for('elimina_anagrafica') }}" class="d-flex gap-2">
+                <input type="hidden" name="codice_articolo" value="{{ articolo_elimina.Codice_articolo }}">
+                <input type="hidden" name="token_elimina" value="{{ token_elimina }}">
+                <button class="btn btn-danger" type="submit">Conferma eliminazione</button>
+                <a class="btn btn-outline-secondary" href="{{ url_for('gestione_anagrafiche') }}">Annulla</a>
+            </form>
+        </section>
+        {% endif %}
+
         <form method="post" class="row g-3 my-3">
             <div class="col-md-4">
                 <label class="form-label" for="codice_articolo">Codice articolo</label>
@@ -108,11 +124,13 @@
                             <span class="text-muted">Predefinito standard</span>
                             {% endfor %}
                         </td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
                             <a class="btn btn-sm btn-outline-primary"
                                 href="{{ url_for('gestione_anagrafiche', codice=articolo.Codice_articolo) }}">Modifica</a>
                             <a class="btn btn-sm btn-outline-secondary"
                                 href="{{ url_for('gestione_associazioni_etichette', codice=articolo.Codice_articolo) }}">Profili</a>
+                            <a class="btn btn-sm btn-outline-danger"
+                                href="{{ url_for('gestione_anagrafiche', elimina=articolo.Codice_articolo) }}">Elimina</a>
                         </td>
                     </tr>
                     {% else %}

@@ -1,9 +1,9 @@
 from datetime import datetime
 from pathlib import Path
 
-import pymupdf
 from PIL import Image, ImageDraw, ImageOps
 
+from label_artwork import carica_immagine
 from pattern_generator_lissajour import load_font, mm_to_px, to_binary
 
 
@@ -22,26 +22,6 @@ def sku_simply_bread(destinazione):
     if destinazione not in DESTINAZIONI_SIMPLY_BREAD:
         raise ValueError("Seleziona una destinazione di spedizione per Simply Bread.")
     return f"SB-P-D1-000-24-{destinazione}"
-
-
-def _carica_immagine(percorso):
-    if Path(percorso).suffix.lower() == ".svg":
-        with pymupdf.open(percorso) as documento:
-            pagina = documento[0]
-            scala = 600 / pagina.rect.height
-            pixels = pagina.get_pixmap(matrix=pymupdf.Matrix(scala, scala), alpha=True)
-            sorgente = Image.frombytes(
-                "RGBA", (pixels.width, pixels.height), pixels.samples
-            )
-    else:
-        with Image.open(percorso) as file:
-            sorgente = file.convert("RGBA")
-    immagine = Image.new("L", sorgente.size, 255)
-    immagine.paste(sorgente.convert("L"), mask=sorgente.getchannel("A"))
-    contorno = immagine.point(lambda pixel: 255 if pixel < 225 else 0).getbbox()
-    if contorno is None:
-        raise ValueError(f"Il file grafico {Path(percorso).name} è vuoto.")
-    return immagine.crop(contorno)
 
 
 def label_generator_simply_bread(
@@ -87,7 +67,7 @@ def label_generator_simply_bread(
         disegno.text(punto(x, y), contenuto, fill=0, font=font, anchor=anchor)
 
     def inserisci(percorso, x, y, spazio_x, spazio_y):
-        asset = _carica_immagine(percorso)
+        asset = carica_immagine(percorso)
         asset = ImageOps.contain(
             asset, (spessore(spazio_x), spessore(spazio_y)), Image.Resampling.LANCZOS
         )
