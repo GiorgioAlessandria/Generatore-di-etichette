@@ -2,7 +2,6 @@ from io import BytesIO
 
 from app import db
 from models import associazioni_etichette
-from pattern_generator_domino import SITO_DOMINO, label_generator_domino
 from pattern_generator_lissajour import label_generator
 from pattern_generator_probake import label_generator_probake
 from pattern_generator_simply_bread import CODICE_SIMPLY_BREAD, label_generator_simply_bread
@@ -12,7 +11,6 @@ TIPO_ETICHETTA_STANDARD = "standard"
 
 GENERATORI_ETICHETTE = {
     TIPO_ETICHETTA_STANDARD: label_generator,
-    "domino": label_generator_domino,
     "usa": label_generator_probake,
     "waffle":label_generator_waffle,
 }
@@ -21,10 +19,6 @@ ASSOCIAZIONI_PREDEFINITE = {
     TIPO_ETICHETTA_STANDARD: {
         "sito_internet": "www.bernardi.it",
         "url_qrcode": "https://bernardi.it/?matricola={serial}",
-    },
-    "domino": {
-        "sito_internet": SITO_DOMINO,
-        "url_qrcode": f"https://{SITO_DOMINO}/",
     },
     "usa": {
         "sito_internet": "www.missbakerusa.com",
@@ -127,18 +121,9 @@ def genera_etichetta(
     generatore, sito_internet, url_qrcode = configurazione_etichetta(
         dati["modello"], associazione_id
     )
-    if generatore is label_generator_domino:
-        return generatore(
-            dati,
-            sito_internet=sito_internet,
-            size_label=size_mm,
-            dpi=int(dpi),
-            ce_path=config["CE_PATH"],
-            moca_path=config["MOCA_PATH"],
-            raee_path=config["RAEE_PATH"],
-        )
     if generatore is label_generator_simply_bread:
         return generatore(
+            codice_articolo=dati["modello"],
             descrizione=dati.get("descrizione"),
             matricola=dati["matricola"],
             peso=dati["peso"],

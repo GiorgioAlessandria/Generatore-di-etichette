@@ -3,10 +3,8 @@ import re
 import uuid
 from datetime import datetime
 from io import BytesIO
-from secrets import token_urlsafe
 
-from flask import flash, make_response, redirect, render_template, request, send_file, session, url_for
-from sqlalchemy import delete
+from flask import flash, make_response, redirect, render_template, request, send_file, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from label_service import (
@@ -94,7 +92,6 @@ def valori_articoli_odp(valori_letti: list[dict]) -> list[dict]:
                 "Matricola": str(valore.get("Matricola") or ""),
                 "Articolo": codice,
                 "Descrizione": articolo.Descrizione,
-                "Descrizione_pdf": valore.get("Descrizione") or "",
                 "Voltaggio": articolo.Voltaggio,
                 "Corrente": articolo.Corrente,
                 "Potenza": articolo.Potenza,
@@ -113,7 +110,6 @@ def dati_generatore_da_articolo(articolo: dict) -> dict:
         "matricola": matricola,
         "modello": normalizza_codice_articolo(articolo["Articolo"]),
         "descrizione": str(articolo["Descrizione"]),
-        "descrizione_pdf": articolo.get("Descrizione_pdf", ""),
         "anno": "20" + matricola[:2],
         "voltaggio": str(articolo["Voltaggio"]),
         "corrente": str(articolo["Corrente"]),
@@ -568,52 +564,12 @@ def register_routes(app, db):
             associazioni_per_articolo.setdefault(
                 associazione.Codice_articolo, []
             ).append(associazione)
-
-        codice_elimina = request.args.get("elimina")
-        articolo_elimina = db.session.get(articoli, codice_elimina) if codice_elimina else None
-        token_elimina = None
-        if articolo_elimina is not None:
-            token_elimina = token_urlsafe(24)
-            session["eliminazione_anagrafica"] = [codice_elimina, token_elimina]
-        else:
-            session.pop("eliminazione_anagrafica", None)
-
         return render_template(
             "anagrafiche.j2",
             articolo_modifica=articolo_modifica,
             articoli_elenco=articoli_elenco,
             associazioni_per_articolo=associazioni_per_articolo,
-            articolo_elimina=articolo_elimina,
-            token_elimina=token_elimina,
         )
-
-    @app.post("/articles/delete")
-    def elimina_anagrafica():
-        codice = request.form.get("codice_articolo")
-        token = request.form.get("token_elimina")
-        if not token or session.get("eliminazione_anagrafica") != [codice, token]:
-            flash("Riapri la conferma per eliminare l'anagrafica.", "warning")
-            return redirect(url_for("gestione_anagrafiche"))
-
-        session.pop("eliminazione_anagrafica")
-        try:
-            db.session.execute(
-                delete(associazioni_etichette).where(associazioni_etichette.Codice_articolo == codice)
-            )
-            risultato = db.session.execute(
-                delete(articoli).where(articoli.Codice_articolo == codice)
-            )
-            if risultato.rowcount:
-                db.session.commit()
-                flash(f"Anagrafica {codice} eliminata.", "success")
-            else:
-                db.session.rollback()
-                flash(f"Anagrafica {codice} non trovata.", "warning")
-        except SQLAlchemyError:
-            db.session.rollback()
-            app.logger.exception("Errore durante l'eliminazione dell'anagrafica %s", codice)
-            flash(f"Impossibile eliminare l'anagrafica {codice}.", "danger")
-        return redirect(url_for("gestione_anagrafiche"))
 
     @app.route("/parametrization", methods=["GET", "POST"])
     def gestione_parametri():

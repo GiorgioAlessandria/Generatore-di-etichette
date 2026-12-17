@@ -26,6 +26,7 @@ def sku_simply_bread(destinazione):
 
 def label_generator_simply_bread(
     *,
+    codice_articolo,
     descrizione,
     matricola,
     peso,
@@ -80,7 +81,7 @@ def label_generator_simply_bread(
 
     for riga, testo in enumerate((
         "Simply Bread Co.", f"Model: {descrizione}", f"SKU: {sku}",
-        f"P/N: {PN_SIMPLY_BREAD}", f"S/N: D-{matricola}",
+        f"P/N: {PN_SIMPLY_BREAD} | {codice_articolo}", f"S/N: D-{matricola}",
     )):
         scrivi(testo, 35, 4.8 + riga * 3.15, 3.4 if riga == 0 else 2.8, 40, grassetto=riga == 0)
 

@@ -16,6 +16,7 @@ ARTICLE_RE = re.compile(
 
 MATRICOLA_RE = re.compile(r"\b\d{6,8}\b")
 MATRICOLA_BREVE_RE = re.compile(r"\b\d{5,8}\b")
+CAMPO_ARTICOLO_RE = re.compile(r"\barticolo\b\s*[:=]?\s*", re.IGNORECASE)
 DESCRIZIONE_RE = re.compile(r"^descrizione\b(?:\s+articolo\b)?\s*[:=]?\s*(.*)$", re.IGNORECASE)
 CAMPO_ODP_RE = re.compile(
     r"(?:^|\s)(?:rif\.|udm\b|numero bluetooth\b|"
@@ -31,7 +32,15 @@ def _find_articolo(
     lines = _get_lines(text)
     text_norm = re.sub(r"\s+", " ", text.upper())
 
-    # Priorità 0: cerca esattamente gli articoli presenti nel DB.
+    # Il campo Articolo identifica la macchina anche se la pagina cita altri codici.
+    for line in lines:
+        campo = CAMPO_ARTICOLO_RE.search(line)
+        if campo:
+            codice = ARTICLE_RE.match(line, campo.end())
+            if codice:
+                return codice[0].upper()
+
+    # Cerca esattamente gli articoli presenti nel DB.
     if known_articles:
         articoli_ordinati = sorted(
                 {a.strip().upper() for a in known_articles if a},

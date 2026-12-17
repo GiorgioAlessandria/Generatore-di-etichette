@@ -20,10 +20,11 @@ def _valore_con_unita(valore, unita):
 def label_generator_domino(
     dati, *, sito_internet, size_label, dpi, ce_path, moca_path, raee_path
 ):
-    modello = (dati.get("descrizione_pdf", dati.get("descrizione")) or "").strip()
+    descrizione_pdf = (dati.get("descrizione_pdf") or "").strip()
+    modello = descrizione_pdf or (dati.get("descrizione") or "").strip()
     if not modello:
         raise ValueError(
-            f'Campo Descrizione mancante per il modello Domino {dati["modello"]}.'
+            f'Compila la Descrizione in Anagrafica per l’articolo Domino {dati["modello"]}.'
         )
     larghezza = mm_to_px(size_label[0], dpi)
     altezza = mm_to_px(size_label[1], dpi)
